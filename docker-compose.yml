@@ -1,0 +1,20 @@
+# Dev infrastructure: the local Postgres behind the persistence port.
+# Usage: docker compose up -d
+# Data lives in the external volume cadastre-pgdata and survives restarts;
+# create it once with: docker volume create cadastre-pgdata
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: cadastre-postgres
+    environment:
+      POSTGRES_PASSWORD: cadastre
+      POSTGRES_DB: cadastre
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - cadastre-pgdata:/var/lib/postgresql/data
+    restart: unless-stopped
+
+volumes:
+  cadastre-pgdata:
+    external: true

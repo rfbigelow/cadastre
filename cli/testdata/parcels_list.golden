@@ -1,0 +1,2 @@
+NAME  TYPE                             LOCATION     ESTATE   TITLE   IDENTITY
+vm    compute.googleapis.com/Instance  us-central1  commons  orphan  //compute.googleapis.com/projects/p/instances/vm

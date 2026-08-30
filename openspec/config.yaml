@@ -1,0 +1,78 @@
+schema: spec-driven
+
+context: |
+  Cadastre: a personal, read-side platform layer over the owner's GCP estate.
+  It surveys the estate (Cloud Asset Inventory, plus Monitoring/Billing
+  enrichment), records sourced observations, reconciles an owner-defined domain
+  model against them, surfaces drift as atomic findings, and lets the owner
+  adjudicate. Single Go binary, three modes (scheduled sync / CLI / Bubble Tea
+  TUI) over a pure, GCP-agnostic, render-agnostic core. Postgres persistence.
+
+  Source of truth: PEGS requirements live in requirements/ (Goals, Environment,
+  System, Project books). Capability specs accrete here change-by-change as
+  code is implemented; derive delta specs from the relevant S2/S3 sections and
+  cite PEGS ids (e.g. S2.10, E6.3) so traceability survives an eventual
+  migration off the PEGS books.
+
+  Architecture (ports and adapters, dependencies point inward):
+  - Core holds the domain model, pure reconciliation engine, conformance
+    rules (Go code, immutable at runtime), and all ports. It never references
+    GCP or rendering types.
+  - Core is the only writer of truth: every mutation enters through a core
+    command; presentations never touch Postgres directly.
+  - The engine is a pure function: (observations, decisions, rules, specs) ->
+    (register, findings, scores); rebuild-from-replay must equal continuous
+    computation.
+
+  Ubiquitous language (cadastral; load-bearing — use in code and interfaces;
+  full glossary in requirements/environment/e1-glossary.md):
+  - estate: the owner's notion of a service; bundles parcels; carries spec
+    (declared intent) and status (observed rollup), Kubernetes-style.
+  - parcel: a GCP resource as domain entity; belongs to exactly one estate
+    (partition invariant); unassigned parcels sit in the commons.
+  - environment (zone) / title: registered classification facts; environment
+    is inherited from the estate with per-parcel override; title captures
+    provenance/intentionality (deliberately-mine / auto-created / orphaned).
+  - survey / surveyor / observation / coverage: a survey produces sourced,
+    timestamped observations behind the surveyor port and records what it
+    actually covered; core sees only Observation, never GCP types.
+  - register / record / provenance: one resolved value per (subject, fact)
+    with provenance induced | adjudicated (pinned) | stale.
+  - drift (four kinds): conformance (rule violation), classification
+    (register vs fresh observation), projection disagreement (two projections
+    conflict), existence (register vs survey presence, guarded by coverage).
+  - finding: atomic, compiler-diagnostic-style report of one divergence, with
+    stable identity (subject, fact, type) and an evidence fingerprint.
+  - adjudication / decision: owner resolves a finding — accept-reality /
+    accept-model (standing divergence; never remediation) / waive (caveat with
+    reason, optional expiry). Decisions are append-only, superseded never
+    deleted, bound to the evidence fingerprint they were made against.
+  - conformance rule: selector + predicate, evaluated multi-valued:
+    not-applicable | pass | fail | waived | unknown.
+  - scoring: coverage (recall-like) and conformance (precision-like) are
+    separate axes; waivers are a third bucket; unknown is a coverage gap,
+    never a failure.
+
+  Hard invariants (E6 — every change must preserve these):
+  - E6.1 cloud state is never mutated (read-only ADC/IAM; no write paths).
+  - E6.2 estate membership is a strict partition over parcels.
+  - E6.3 decisions are append-only, never deleted or pruned.
+  - E6.4 projections (register/findings/scores) are always rebuildable by
+    replaying observations + decisions, optionally from a snapshot.
+  - E6.5 "not observed" is never conflated with "observed absent".
+  - E6.6 pinned records are defended: re-induction surfaces a finding,
+    never a silent overwrite.
+
+  Key constraints and assumptions: CAI survey horizon bounds v1 parcel grain
+  (no sub-resources); visibility is periodic and latent, so presentations must
+  surface freshness and never trigger surveys implicitly; missing enrichment
+  surveyors yield unknown, not failure; single operator, personal scale (tens
+  to low hundreds of resources); Postgres transactions are the concurrency
+  boundary between processes.
+
+rules:
+  specs:
+    - Cite the PEGS requirement ids (S2.x, S3.x, E6.x) each requirement derives from
+    - Use the cadastral ubiquitous language exactly; do not introduce synonyms
+  proposal:
+    - State which S2/S3 sections the change implements and which it deliberately defers

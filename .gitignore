@@ -1,0 +1,20 @@
+# Built binaries (build with: go build -o cadastre ./cmd/cadastre)
+/cadastre
+/cadastre-bin
+
+# Test and coverage artifacts
+*.test
+*.out
+coverage.html
+
+# Local environment / credentials (DSNs, etc.)
+.env
+.env.*
+
+# Claude Code: commit shared commands/skills, ignore machine-local settings
+.claude/settings.local.json
+
+# OS / editor noise
+.DS_Store
+.idea/
+.vscode/

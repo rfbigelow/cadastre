@@ -1,0 +1,100 @@
+# survey Specification
+
+## Purpose
+
+Performing a survey of the owner's GCP estate: translating Cloud Asset
+Inventory results into sourced, timestamped observations behind the surveyor
+port, and recording what each survey actually covered.
+
+## Requirements
+
+### Requirement: CAI sweep produces sourced observations
+
+A survey SHALL attempt all CAI-visible asset types and SHALL translate each
+observed resource into observations tagged with source = CAI and the survey
+timestamp. Core SHALL handle observations only through the surveyor port and
+SHALL NOT reference GCP types. (S2.15, S2.18, S3.4; grain bounded by the CAI
+survey horizon, E3.2.)
+
+#### Scenario: Resources become observations
+
+- **WHEN** a survey runs against an estate containing CAI-visible resources
+- **THEN** each resource yields observations carrying its identity, source =
+  CAI, and the survey timestamp
+
+#### Scenario: Sub-resources are out of grain
+
+- **WHEN** a surveyed resource contains sub-resources CAI cannot see (e.g.,
+  in-cluster Kubernetes objects)
+- **THEN** no observations are produced for the sub-resources and the survey
+  is not marked as having failed on their account
+
+### Requirement: Surveys are read-only
+
+A survey SHALL invoke only read APIs; no create, update, or delete operation
+is ever issued against cloud state, under any outcome. (E6.1, E3.1.)
+
+#### Scenario: Only read calls issued
+
+- **WHEN** any survey runs, including one that encounters errors
+- **THEN** every GCP API call made is a read operation
+
+### Requirement: Every survey records its coverage
+
+A survey SHALL record which sources and scopes it attempted and, for each,
+whether it succeeded or failed, so that "not observed" is always
+distinguishable from "observed absent". A survey with any failed source SHALL
+be queryable as partial. (S2.17, E6.5, E3.3.)
+
+#### Scenario: Partial coverage recorded
+
+- **WHEN** one source or scope fails during a survey while others succeed
+- **THEN** the survey's coverage marks that source as failed and the survey
+  reports as partial
+
+#### Scenario: Complete coverage recorded
+
+- **WHEN** every attempted source and scope succeeds
+- **THEN** the survey's coverage marks all sources covered and the survey
+  reports as complete
+
+### Requirement: Surveys are resilient to throttling and partial failure
+
+Throttled requests SHALL be retried with backoff within GCP quotas; failure of
+one source or scope SHALL NOT abort the rest of the survey. (S2.15, E3.5.)
+
+#### Scenario: Throttling is retried
+
+- **WHEN** the CAI API throttles a request during a survey
+- **THEN** the request is retried and, on eventual success, its observations
+  are recorded normally
+
+#### Scenario: One failing scope does not abort the survey
+
+- **WHEN** a scope fails permanently during a survey
+- **THEN** remaining scopes are still surveyed and the failure is recorded in
+  coverage
+
+### Requirement: A fake surveyor satisfies the surveyor port
+
+Any surveyor SHALL produce the same observation type behind the surveyor port,
+and a fake surveyor SHALL be able to drive the full ingest path without GCP.
+(S2.18, S6 groundwork.)
+
+#### Scenario: Ingest driven without GCP
+
+- **WHEN** a fake surveyor supplies observations through the surveyor port
+- **THEN** the survey and ingest behave identically to a CAI-backed survey,
+  with coverage recorded as the fake reports it
+
+### Requirement: Observations enter storage only through the ingest command
+
+Survey results SHALL be persisted only via the core ingest-survey command,
+transactionally: a failed ingest leaves no partial survey behind. (S2.14,
+S3.3.)
+
+#### Scenario: Failed ingest leaves no trace
+
+- **WHEN** an ingest fails partway through persisting a survey
+- **THEN** no observations or coverage from that survey are visible to any
+  query

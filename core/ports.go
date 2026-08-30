@@ -1,0 +1,86 @@
+package core
+
+import (
+	"context"
+	"time"
+)
+
+// Surveyor is the input port: anything that can observe the estate into a
+// running survey. Implementations record observations and payloads, and mark
+// their own scopes covered or failed; a scope failure is recorded, never
+// fatal (S2.18). Core never sees the concrete source.
+type Surveyor interface {
+	Survey(ctx context.Context, s *Survey) error
+}
+
+// FactRow is one change-log row: a fact value valid over an interval of
+// survey time. A nil ValidTo means the row is currently valid (S2.19).
+type FactRow struct {
+	Subject   ParcelIdentity
+	Key       FactKey
+	Canonical string
+	Scope     Scope
+	ValidFrom time.Time
+	ValidTo   *time.Time
+}
+
+// FactChange is one entry in a diff between two survey times. An empty Old
+// means the fact was first asserted in the window; an empty New means it
+// ceased to be asserted.
+type FactChange struct {
+	Subject ParcelIdentity
+	Key     FactKey
+	Old     string
+	New     string
+}
+
+// SurveyMeta describes a persisted survey: when it ran and what it covered.
+type SurveyMeta struct {
+	StartedAt time.Time
+	Coverage  map[Scope]CoverageStatus
+}
+
+// FailedScopes lists the scopes the survey attempted but could not cover.
+func (m SurveyMeta) FailedScopes() []Scope {
+	var out []Scope
+	for sc, st := range m.Coverage {
+		if st == Failed {
+			out = append(out, sc)
+		}
+	}
+	return out
+}
+
+// Complete reports whether every attempted scope succeeded.
+func (m SurveyMeta) Complete() bool {
+	return len(m.Coverage) > 0 && len(m.FailedScopes()) == 0
+}
+
+// Store is the persistence port. Implementations own the change-log write
+// discipline (unchanged facts are not re-stored; changed facts close and
+// open rows) and must make SaveSurvey transactional: a failed save leaves no
+// partial survey (S2.19, survey spec).
+type Store interface {
+	// SaveSurvey persists a finished survey: its coverage, observations,
+	// raw payloads, and the absence closures core computed for it.
+	SaveSurvey(ctx context.Context, s *Survey, absent []ParcelIdentity) error
+
+	// OpenExistence returns, per scope, the subjects whose existence row is
+	// currently valid with value true. Core uses it to compute absence.
+	OpenExistence(ctx context.Context) (map[Scope][]ParcelIdentity, error)
+
+	// CurrentFacts returns every currently valid fact row.
+	CurrentFacts(ctx context.Context) ([]FactRow, error)
+
+	// LatestSurvey returns the most recent survey, or nil if the estate has
+	// never been surveyed.
+	LatestSurvey(ctx context.Context) (*SurveyMeta, error)
+
+	// Diff reports fact changes between two survey times (from exclusive,
+	// to inclusive), answered from the change-log alone (S2.19).
+	Diff(ctx context.Context, from, to time.Time) ([]FactChange, error)
+
+	// RawPayload returns the payload recorded for a subject in the survey
+	// started at surveyAt.
+	RawPayload(ctx context.Context, subject ParcelIdentity, surveyAt time.Time) ([]byte, error)
+}

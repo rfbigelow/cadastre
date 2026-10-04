@@ -13,6 +13,7 @@ coverage.html
 
 # Claude Code: commit shared commands/skills, ignore machine-local settings
 .claude/settings.local.json
+.claude/state/
 
 # OS / editor noise
 .DS_Store

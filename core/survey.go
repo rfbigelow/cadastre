@@ -50,10 +50,10 @@ func (s *Survey) MarkFailed(scope Scope) { s.coverage[scope] = Failed }
 // Finish marks the survey complete; no further recording is meaningful.
 func (s *Survey) Finish() { s.finished = true }
 
-func (s *Survey) StartedAt() time.Time         { return s.startedAt }
-func (s *Survey) Observations() []Observation  { return s.observations }
-func (s *Survey) Payloads() []RawPayload       { return s.payloads }
-func (s *Survey) Finished() bool               { return s.finished }
+func (s *Survey) StartedAt() time.Time        { return s.startedAt }
+func (s *Survey) Observations() []Observation { return s.observations }
+func (s *Survey) Payloads() []RawPayload      { return s.payloads }
+func (s *Survey) Finished() bool              { return s.finished }
 func (s *Survey) Coverage() map[Scope]CoverageStatus {
 	out := make(map[Scope]CoverageStatus, len(s.coverage))
 	for k, v := range s.coverage {

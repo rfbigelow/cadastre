@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "protectedPaths": [
+    ".github/workflows/**",
+    "**/.env",
+    "**/.env.*",
+    "**/*.pem",
+    "**/*.key",
+    "**/*credentials*.json",
+    "**/secrets/**"
+  ],
+  "testPatterns": [
+    "**/*_test.go"
+  ],
+  "checks": {
+    "build": "make build",
+    "test": "make test",
+    "lint": "make lint"
+  },
+  "checkTimeoutSeconds": 600
+}

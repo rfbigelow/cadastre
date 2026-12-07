@@ -104,6 +104,13 @@ archived on completion); commits reference the requirement ids they
 implement (e.g. S2.15, E6.5). An architecture test keeps `core` free of
 GCP and database imports — dependencies point inward, enforced.
 
+Each pull request gets a review packet from
+[sdlc-review](https://github.com/rfbigelow/sdlc-platform): one comment,
+replaced on every push, with the reviewers' findings, the results of
+`make build`, `make test` and `make lint`, and a proposed review tier. The
+packet informs the review; it does not gate the merge. `REVIEW.md` holds the
+review rules specific to this project.
+
 ## Design lineage
 
 - **PEGS** (Meyer, *Handbook of Requirements and Business Analysis*) for the

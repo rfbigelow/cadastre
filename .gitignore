@@ -19,3 +19,6 @@ coverage.html
 .DS_Store
 .idea/
 .vscode/
+
+# Local review packets (sdlc-review)
+.review/

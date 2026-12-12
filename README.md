@@ -104,6 +104,13 @@ archived on completion); commits reference the requirement ids they
 implement (e.g. S2.15, E6.5). An architecture test keeps `core` free of
 GCP and database imports — dependencies point inward, enforced.
 
+The OpenSpec skills for Claude Code are installed per machine, not kept in
+this repo. With the OpenSpec 2.x CLI installed, run this once on each machine:
+
+```sh
+openspec init --scope global --tools claude
+```
+
 ## Design lineage
 
 - **PEGS** (Meyer, *Handbook of Requirements and Business Analysis*) for the

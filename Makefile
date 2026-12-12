@@ -4,9 +4,12 @@
 # stubs/fakes; the Postgres store tests use a disposable local Docker container
 # (or CADASTRE_TEST_DATABASE_URL) and skip when neither is available.
 
-.PHONY: verify build test lint
+.PHONY: verify setup build test lint
 
 verify: build test lint
+
+setup:
+	go mod download
 
 build:
 	go build ./...

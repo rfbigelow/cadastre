@@ -1,0 +1,16 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: rfbigelow/ci-workflows/.github/workflows/standard.yml@v1
+    with:
+      toolchain: go
+      # version: ""            # optional; see the reusable workflow for defaults

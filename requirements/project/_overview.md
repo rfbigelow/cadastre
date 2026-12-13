@@ -14,8 +14,9 @@ elicited and agreed (this PEGS set) **before** implementation. Development then
 proceeds core-outward: build the pure core and engine, then the CAI surveyor and
 persistence, then the CLI, then the TUI — validating at each step that
 presentations are thin over the core. Key technical choices (Go, Postgres, CAI-
-primary, event-sourced core, ports-and-adapters, Bubble Tea TUI) are recorded in
-[p5](p5-technology.md); externally-driven ones in [p2](p2-technical-choices.md).
+primary, event-sourced core, ports-and-adapters, Bubble Tea TUI, OpenSpec change
+workflow) are recorded in [p5](p5-technology.md); externally-driven ones in
+[p2](p2-technical-choices.md).
 
 ## Timeline
 

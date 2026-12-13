@@ -37,7 +37,7 @@ Changes to requirements follow a branch-based workflow:
 
 1. Modify PEGS files on a feature branch.
 2. Use descriptive commit messages that explain the rationale. Citing
-   requirement IDs (e.g., "Refine S2.11 normalization semantics") is optional.
+   PEGS IDs (e.g., "Refine S2.11 normalization semantics") is optional.
 3. Submit a pull request for review.
 4. Use the review checklist before merging.
 
@@ -45,6 +45,9 @@ Requirement IDs are permanent: new requirements append to the end of their
 section; removed ones leave retired IDs, never renumbered. When implementation
 contradicts an assumption (E4) or reveals a new constraint, update the affected
 PEGS sections rather than letting the requirements drift from reality.
+
+Implementation changes go through OpenSpec changes (P5.8), whose requirements
+cite the PEGS IDs they derive from.
 
 ## Reporting
 

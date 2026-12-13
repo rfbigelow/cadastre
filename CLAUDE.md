@@ -32,6 +32,8 @@ openspec validate --all --strict    # check specs and changes
   `openspec/specs/`, and changes go through `openspec/changes/`.
 - Commits cite the PEGS ids they implement (e.g. S2.15, E6.5).
 - Tests trace to spec scenarios. Tests never call live GCP; use stubs or fakes.
+- REVIEW.md is the standard the AI pull request reviewer applies. When you
+  add or change a convention or an invariant, update REVIEW.md to match.
 
 ## Verifying your work
 

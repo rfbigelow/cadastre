@@ -14,3 +14,6 @@ jobs:
     with:
       toolchain: go
       # version: ""            # optional; see the reusable workflow for defaults
+
+  openspec:
+    uses: rfbigelow/ci-workflows/.github/workflows/openspec.yml@v1

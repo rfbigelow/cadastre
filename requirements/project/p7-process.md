@@ -51,5 +51,4 @@ PEGS sections rather than letting the requirements drift from reality.
 Status is self-reported via the milestone set in P3 and the priority buckets in
 S5. Git history is the change record; OpenSpec changes, whose requirements cite
 the PEGS IDs they derive from, provide traceability between requirements and
-implementation. No external
-reporting is required.
+implementation. No external reporting is required.

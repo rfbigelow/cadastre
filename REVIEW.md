@@ -51,7 +51,6 @@ Specs and changes (`openspec/`):
 
 - Synonyms for the cadastral vocabulary (estate, parcel, title, survey,
   commons, register, finding, decision) in code, CLI text or specs.
-- Commits that don't cite PEGS ids.
 - CLI golden files under `cli/testdata/` that changed without a matching
   change in behavior.
 - README "Status", CLAUDE.md or specs that no longer match the code.

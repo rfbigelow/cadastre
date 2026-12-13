@@ -17,7 +17,8 @@ Single-operator project: "communication" is primarily **self-documentation**.
 Decisions are recorded in:
 
 - this PEGS requirements set (the durable record of load-bearing decisions);
-- Git commit messages and PR descriptions referencing requirement IDs (P7);
+- Git commit messages and PR descriptions (P7);
+- OpenSpec changes, whose requirements cite the PEGS IDs they derive from;
 - code and tests as executable specification.
 
 No meetings or external channels are required. When AI agents assist, they follow

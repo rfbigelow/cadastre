@@ -40,8 +40,8 @@ sources; kept at the edge so the core stays GCP-agnostic.
 ### P5.5: GitHub + Git-based workflow
 
 **Purpose:** Source hosting and the requirements change workflow (P7).
-**Rationale:** Branch/PR flow with requirement-ID-referencing commits supports
-traceability and the portfolio goal.
+**Rationale:** A branch/PR flow gives every change a reviewed, recorded entry
+point, which supports traceability and the portfolio goal.
 
 ## Architectural Choices (chosen, not imposed)
 

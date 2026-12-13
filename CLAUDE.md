@@ -30,10 +30,24 @@ openspec validate --all --strict    # check specs and changes
   and in interfaces. See `requirements/environment/e1-glossary.md`.
 - Requirements are the PEGS books in `requirements/`. Behavior specs are in
   `openspec/specs/`, and changes go through `openspec/changes/`.
-- Commits cite the PEGS ids they implement (e.g. S2.15, E6.5).
 - Tests trace to spec scenarios. Tests never call live GCP; use stubs or fakes.
 - REVIEW.md is the standard the AI pull request reviewer applies. When you
   add or change a convention or an invariant, update REVIEW.md to match.
+
+## Git workflow
+
+- Never commit directly to `main`. Every change, whether code, specs or
+  requirements, goes on a branch and lands through a pull request.
+- Name branches `type/short-slug`, e.g. `docs/review-guide`,
+  `ci/openspec-validate`.
+- Write commit subjects as Conventional Commits (`feat:`, `fix:`, `docs:`,
+  `ci:`, `chore:`, `refactor:`, `test:`) in the imperative, with a body that
+  explains why. Citing PEGS ids is optional; traceability lives in the
+  OpenSpec changes, whose requirements cite the ids they derive from.
+- CI (`make verify`, `openspec validate --all --strict`) and the AI review
+  run on every pull request. The owner approves, and changes that touch
+  `requirements/` get the PEGS review checklist first.
+- Merge with a merge commit (no squash or rebase), then delete the branch.
 
 ## Verifying your work
 

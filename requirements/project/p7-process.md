@@ -36,8 +36,8 @@ requirements, run the PEGS review checklist. The Minimum Requirements Outcome
 Changes to requirements follow a branch-based workflow:
 
 1. Modify PEGS files on a feature branch.
-2. Use descriptive commit messages that reference requirement IDs (e.g.,
-   "Refine S2.11 normalization semantics") and explain the rationale.
+2. Use descriptive commit messages that explain the rationale. Citing
+   PEGS IDs (e.g., "Refine S2.11 normalization semantics") is optional.
 3. Submit a pull request for review.
 4. Use the review checklist before merging.
 
@@ -46,9 +46,12 @@ section; removed ones leave retired IDs, never renumbered. When implementation
 contradicts an assumption (E4) or reveals a new constraint, update the affected
 PEGS sections rather than letting the requirements drift from reality.
 
+Implementation changes go through OpenSpec changes (P5.8), whose requirements
+cite the PEGS IDs they derive from.
+
 ## Reporting
 
 Status is self-reported via the milestone set in P3 and the priority buckets in
-S5. Git history is the change record; commit/PR messages referencing requirement
-IDs provide traceability between requirements and implementation. No external
-reporting is required.
+S5. Git history is the change record; OpenSpec changes, whose requirements cite
+the PEGS IDs they derive from, provide traceability between requirements and
+implementation. No external reporting is required.

@@ -100,8 +100,8 @@ available. CLI golden files are refreshed with `go test ./cli -update`.
 
 The workflow: requirements live in the PEGS books under `requirements/`;
 changes are planned and implemented via OpenSpec (`openspec/changes/`,
-archived on completion); commits reference the requirement ids they
-implement (e.g. S2.15, E6.5). An architecture test keeps `core` free of
+archived on completion), and each change's requirements cite the PEGS
+ids they derive from (e.g. S2.15, E6.5). An architecture test keeps `core` free of
 GCP and database imports — dependencies point inward, enforced.
 
 The OpenSpec skills for Claude Code are installed per machine, not kept in

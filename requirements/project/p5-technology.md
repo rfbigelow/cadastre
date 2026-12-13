@@ -40,8 +40,16 @@ sources; kept at the edge so the core stays GCP-agnostic.
 ### P5.5: GitHub + Git-based workflow
 
 **Purpose:** Source hosting and the requirements change workflow (P7).
-**Rationale:** Branch/PR flow with requirement-ID-referencing commits supports
-traceability and the portfolio goal.
+**Rationale:** A branch/PR flow gives every change a reviewed, recorded entry
+point, which supports traceability and the portfolio goal.
+
+### P5.8: OpenSpec
+
+**Purpose:** Behavior specs for what is built (`openspec/specs/`) and the
+change workflow that plans and implements each increment (`openspec/changes/`).
+**Rationale:** Each change's requirements cite the PEGS IDs they derive from,
+which traces requirements to implementation without loading commit messages
+with IDs (P7). `openspec validate --all --strict` keeps the specs well formed.
 
 ## Architectural Choices (chosen, not imposed)
 

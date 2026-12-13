@@ -13,6 +13,7 @@ import (
 
 	"github.com/rfbigelow/cadastre/cli"
 	"github.com/rfbigelow/cadastre/core"
+	"github.com/rfbigelow/cadastre/core/rules"
 	"github.com/rfbigelow/cadastre/store/memory"
 	"github.com/rfbigelow/cadastre/surveyor/fake"
 )
@@ -40,7 +41,7 @@ type fixture struct {
 
 func newFixture(t *testing.T, surveyors ...core.Surveyor) *fixture {
 	t.Helper()
-	svc := core.NewService(memory.New())
+	svc := core.NewService(memory.New(), core.NoDecisions{}, rules.Starter(), core.StarterSuppliers(core.SourceFake))
 	out := &bytes.Buffer{}
 	f := &fixture{out: out}
 	f.app = &cli.App{
@@ -142,6 +143,26 @@ func TestParcelsListJSONRoundTrip(t *testing.T) {
 		p.Location != "us-central1" || p.Estate != "commons" || p.Title != "orphan" ||
 		p.Labels["env"] != "prod" {
 		t.Errorf("JSON fields do not round-trip the text result: %+v", p)
+	}
+}
+
+// The JSON listing carries the effective environment (parcels spec "Listing
+// carries effective environment"); unset is the empty string, never omitted.
+func TestParcelsListJSONCarriesEnvironment(t *testing.T) {
+	f := newFixture(t, estateSurveyor(t))
+	if err := f.run(t, "sync"); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.run(t, "parcels", "list", "-o", "json"); err != nil {
+		t.Fatal(err)
+	}
+	var parcels []map[string]any
+	if err := json.Unmarshal(f.out.Bytes(), &parcels); err != nil {
+		t.Fatal(err)
+	}
+	env, ok := parcels[0]["environment"]
+	if !ok || env != "" {
+		t.Errorf("environment field = %v (present %v); want present and unset", env, ok)
 	}
 }
 

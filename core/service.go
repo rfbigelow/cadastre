@@ -11,12 +11,38 @@ import (
 
 // Service is the core query/command API (S2.14, S3.3): the only way
 // presentations and modes read or write. It is the single writer of truth —
-// every mutation flows through a command here into the persistence port.
+// every mutation flows through a command here into one of the two
+// ground-truth ports: the observation store or the decision log.
 type Service struct {
-	store Store
+	store     Store
+	decisions DecisionLog
+	rules     []Rule
+	suppliers Suppliers
+	now       func() time.Time
 }
 
-func NewService(store Store) *Service { return &Service{store: store} }
+// Option configures a Service.
+type Option func(*Service)
+
+// WithClock sets the clock commands stamp decisions with and queries pass to
+// reconciliation as "now" (waiver expiry). The default is time.Now.
+func WithClock(now func() time.Time) Option { return func(s *Service) { s.now = now } }
+
+// NewService wires the core API to its ports and the engine's static
+// inputs: the conformance rules and the fact-supplier table (design D5, D9).
+func NewService(store Store, decisions DecisionLog, rules []Rule, suppliers Suppliers, opts ...Option) *Service {
+	svc := &Service{
+		store:     store,
+		decisions: decisions,
+		rules:     append([]Rule(nil), rules...),
+		suppliers: suppliers,
+		now:       time.Now,
+	}
+	for _, o := range opts {
+		o(svc)
+	}
+	return svc
+}
 
 // ErrUnfinishedSurvey is returned when ingest is attempted on a survey that
 // was never finished.
@@ -72,25 +98,30 @@ func (svc *Service) RunSurvey(ctx context.Context, startedAt time.Time, surveyor
 }
 
 // ListParcels derives the parcel list from the currently valid change-log
-// facts: exactly the subjects whose existence is asserted, every one in the
-// commons with title orphan (parcels spec). No projection is stored.
+// facts joined with the register (parcels spec): exactly the subjects whose
+// existence is asserted, each with the estate, title, and effective
+// environment the register resolves. No projection is stored.
 func (svc *Service) ListParcels(ctx context.Context) ([]Parcel, error) {
-	rows, err := svc.store.CurrentFacts(ctx)
+	in, err := svc.input(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("listing parcels: %w", err)
 	}
+	reg := Reconcile(in).Register
 	bySubject := make(map[ParcelIdentity][]FactRow)
-	for _, r := range rows {
+	for _, r := range in.Facts {
 		bySubject[r.Subject] = append(bySubject[r.Subject], r)
 	}
-	var parcels []Parcel
-	for subj, facts := range bySubject {
-		p := Parcel{Identity: subj, Estate: Commons, Title: TitleOrphan}
-		exists := false
-		for _, f := range facts {
+	parcels := make([]Parcel, 0, len(reg.Parcels()))
+	for _, id := range reg.Parcels() {
+		s := ParcelSubject(id)
+		p := Parcel{
+			Identity:    id,
+			Estate:      reg.Membership(id),
+			Title:       reg.Title(s),
+			Environment: reg.Environment(s),
+		}
+		for _, f := range bySubject[id] {
 			switch f.Key {
-			case FactExistence:
-				exists = f.Canonical == Existence(true).Canonical()
 			case FactAssetType:
 				p.AssetType = AssetType(f.Canonical)
 			case FactLocation:
@@ -104,13 +135,8 @@ func (svc *Service) ListParcels(ctx context.Context) ([]Parcel, error) {
 				}
 			}
 		}
-		if exists {
-			parcels = append(parcels, p)
-		}
+		parcels = append(parcels, p)
 	}
-	sort.Slice(parcels, func(i, j int) bool {
-		return parcels[i].Identity.String() < parcels[j].Identity.String()
-	})
 	return parcels, nil
 }
 
@@ -154,4 +180,377 @@ func (svc *Service) Diff(ctx context.Context, from, to time.Time) ([]FactChange,
 // RawPayload returns the evidence recorded for a subject in a given survey.
 func (svc *Service) RawPayload(ctx context.Context, subject ParcelIdentity, surveyAt time.Time) ([]byte, error) {
 	return svc.store.RawPayload(ctx, subject, surveyAt)
+}
+
+// Command rejections. A rejected command appends nothing (S2.14, S6.9).
+var (
+	ErrInvalidEstateName        = errors.New("estate name must not be empty")
+	ErrEstateDeclared           = errors.New("estate is already declared")
+	ErrCommonsReserved          = errors.New("the commons always exists and cannot be declared or classified")
+	ErrEstateUndeclared         = errors.New("estate is not declared")
+	ErrUnknownParcel            = errors.New("parcel is not among the currently existing parcels")
+	ErrInvalidEnvironment       = errors.New("environment must not be empty")
+	ErrInvalidSubject           = errors.New("subject must be a parcel or an estate")
+	ErrFindingAbsent            = errors.New("no such finding in the current reconciliation")
+	ErrStaleFingerprint         = errors.New("fingerprint does not match the finding's current evidence")
+	ErrAcceptRealityConformance = errors.New("accept-reality applies only to findings on a registered fact; use waive to accept a conformance finding")
+	ErrInvalidOutcome           = errors.New("outcome must be accept-reality, accept-model, or waive")
+	ErrExpiryWithoutWaiver      = errors.New("only a waiver may carry an expiry")
+)
+
+// input assembles the engine's input from the two ground-truth ports, the
+// static rules and suppliers, and the clock (design D5).
+func (svc *Service) input(ctx context.Context) (Input, error) {
+	rows, err := svc.store.CurrentFacts(ctx)
+	if err != nil {
+		return Input{}, fmt.Errorf("reading current facts: %w", err)
+	}
+	meta, err := svc.store.LatestSurvey(ctx)
+	if err != nil {
+		return Input{}, fmt.Errorf("reading latest survey: %w", err)
+	}
+	var coverage map[Scope]CoverageStatus
+	if meta != nil {
+		coverage = meta.Coverage
+	}
+	decisions, err := svc.decisions.All(ctx)
+	if err != nil {
+		return Input{}, fmt.Errorf("reading decisions: %w", err)
+	}
+	return Input{
+		Facts:     rows,
+		Coverage:  coverage,
+		Decisions: decisions,
+		Rules:     svc.rules,
+		Suppliers: svc.suppliers,
+		Now:       svc.now().UTC(),
+	}, nil
+}
+
+// reconcile computes the projections from current ground truth. Every
+// query and command that needs the register or findings goes through it;
+// nothing derived is ever stored (S2.3, E6.4).
+func (svc *Service) reconcile(ctx context.Context) (Output, error) {
+	in, err := svc.input(ctx)
+	if err != nil {
+		return Output{}, err
+	}
+	return Reconcile(in), nil
+}
+
+// Reconcile runs reconciliation over the current ground truth and returns
+// the full output: register, findings, and evaluations.
+func (svc *Service) Reconcile(ctx context.Context) (Output, error) {
+	out, err := svc.reconcile(ctx)
+	if err != nil {
+		return Output{}, fmt.Errorf("reconciling: %w", err)
+	}
+	return out, nil
+}
+
+// append stamps and records one validated decision.
+func (svc *Service) append(ctx context.Context, d Decision) (Decision, error) {
+	d.DecidedAt = svc.now().UTC()
+	out, err := svc.decisions.Append(ctx, d)
+	if err != nil {
+		return Decision{}, fmt.Errorf("recording decision: %w", err)
+	}
+	return out, nil
+}
+
+// DeclareEstate brings an estate into existence (S2.1). Duplicates and the
+// commons are rejected.
+func (svc *Service) DeclareEstate(ctx context.Context, name EstateName) (Decision, error) {
+	name = NewEstateName(string(name))
+	if name == "" {
+		return Decision{}, ErrInvalidEstateName
+	}
+	if name == Commons {
+		return Decision{}, fmt.Errorf("declare %s: %w", name, ErrCommonsReserved)
+	}
+	out, err := svc.reconcile(ctx)
+	if err != nil {
+		return Decision{}, err
+	}
+	if out.Register.Declared(name) {
+		return Decision{}, fmt.Errorf("declare %s: %w", name, ErrEstateDeclared)
+	}
+	return svc.append(ctx, Decision{Kind: DecideDeclareEstate, Subject: EstateSubject(name)})
+}
+
+// AssignParcel records a parcel's membership (S2.1): to a declared estate,
+// or to the commons to remove it from its estate. The parcel must currently
+// exist.
+func (svc *Service) AssignParcel(ctx context.Context, p ParcelIdentity, estate EstateName) (Decision, error) {
+	estate = NewEstateName(string(estate))
+	out, err := svc.reconcile(ctx)
+	if err != nil {
+		return Decision{}, err
+	}
+	if !out.Register.Exists(p) {
+		return Decision{}, fmt.Errorf("assign %s: %w", p, ErrUnknownParcel)
+	}
+	if estate != Commons && !out.Register.Declared(estate) {
+		return Decision{}, fmt.Errorf("assign %s to %q: %w", p, estate, ErrEstateUndeclared)
+	}
+	return svc.append(ctx, Decision{
+		Kind: DecideClassify, Subject: ParcelSubject(p),
+		Fact: RegisteredRef(FactMembership), Value: estate.Canonical(),
+	})
+}
+
+// SetEnvironment records the environment of a declared estate, or a
+// parcel's override of its estate's environment (S2.1).
+func (svc *Service) SetEnvironment(ctx context.Context, s Subject, env Environment) (Decision, error) {
+	env = NewEnvironment(string(env))
+	if env.IsUnset() {
+		return Decision{}, ErrInvalidEnvironment
+	}
+	if err := svc.checkClassifiable(ctx, s); err != nil {
+		return Decision{}, fmt.Errorf("set environment of %s: %w", s, err)
+	}
+	return svc.append(ctx, Decision{
+		Kind: DecideClassify, Subject: s, Fact: RegisteredRef(FactEnvironment), Value: env.Canonical(),
+	})
+}
+
+// SetTitle records the title of a declared estate or a parcel (S2.1).
+func (svc *Service) SetTitle(ctx context.Context, s Subject, t Title) (Decision, error) {
+	if !t.Valid() {
+		return Decision{}, fmt.Errorf("set title %q: %w", t, ErrInvalidTitle)
+	}
+	if err := svc.checkClassifiable(ctx, s); err != nil {
+		return Decision{}, fmt.Errorf("set title of %s: %w", s, err)
+	}
+	return svc.append(ctx, Decision{
+		Kind: DecideClassify, Subject: s, Fact: RegisteredRef(FactTitle), Value: t.Canonical(),
+	})
+}
+
+// checkClassifiable admits an existing parcel or a declared estate.
+func (svc *Service) checkClassifiable(ctx context.Context, s Subject) error {
+	out, err := svc.reconcile(ctx)
+	if err != nil {
+		return err
+	}
+	switch {
+	case s.IsParcel():
+		if !out.Register.Exists(s.Parcel()) {
+			return ErrUnknownParcel
+		}
+	case s.IsEstate():
+		if s.Estate() == Commons {
+			return ErrCommonsReserved
+		}
+		if !out.Register.Declared(s.Estate()) {
+			return ErrEstateUndeclared
+		}
+	default:
+		return ErrInvalidSubject
+	}
+	return nil
+}
+
+// Adjudication is the owner's resolution of one finding (S2.10): its
+// identity, the fingerprint the owner saw, the outcome, a reason, and for a
+// waiver an optional expiry.
+type Adjudication struct {
+	Finding     FindingID
+	Fingerprint Fingerprint
+	Outcome     Outcome
+	Reason      string
+	Expiry      time.Time
+}
+
+// Adjudicate records the owner's outcome for a finding (design D8). The
+// finding must exist in the current reconciliation and the fingerprint must
+// be its current one, so a decision is never bound to evidence the owner
+// did not see. Accept-reality re-records the register from the observed
+// claim, as a classification decision; it is rejected for conformance
+// findings, which carry no registered fact. No outcome acts on the estate.
+func (svc *Service) Adjudicate(ctx context.Context, a Adjudication) (Decision, error) {
+	if !a.Outcome.Valid() {
+		return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrInvalidOutcome)
+	}
+	if !a.Expiry.IsZero() && a.Outcome != OutcomeWaive {
+		return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrExpiryWithoutWaiver)
+	}
+	out, err := svc.reconcile(ctx)
+	if err != nil {
+		return Decision{}, err
+	}
+	f, ok := out.Finding(a.Finding)
+	if !ok {
+		return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrFindingAbsent)
+	}
+	if f.Fingerprint != a.Fingerprint {
+		return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrStaleFingerprint)
+	}
+	if a.Outcome == OutcomeAcceptReality {
+		if _, ok := f.ID.Fact.Registered(); !ok {
+			return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrAcceptRealityConformance)
+		}
+		return svc.append(ctx, Decision{
+			Kind: DecideClassify, Subject: f.ID.Subject, Fact: f.ID.Fact, Value: f.ObservedClaim,
+			Fingerprint: a.Fingerprint, Outcome: a.Outcome, Reason: a.Reason,
+		})
+	}
+	return svc.append(ctx, Decision{
+		Kind: DecideAdjudicate, Subject: f.ID.Subject, Fact: f.ID.Fact, Drift: f.ID.Drift,
+		Fingerprint: a.Fingerprint, Outcome: a.Outcome, Reason: a.Reason, Expiry: a.Expiry.UTC(),
+	})
+}
+
+// EstateSpec is an estate's declared intent (S2.1; generic spec attributes
+// are deferred).
+type EstateSpec struct {
+	Environment Environment
+	Title       Title
+}
+
+// EstateStatus is an estate's observed rollup, always derived: its members
+// and the count of findings needing attention whose subject is the estate
+// or one of its members.
+type EstateStatus struct {
+	Members      []ParcelIdentity
+	OpenFindings int
+}
+
+// EstateView is an estate as the estates query presents it.
+type EstateView struct {
+	Name   EstateName
+	Spec   EstateSpec
+	Status EstateStatus
+}
+
+func estateView(out Output, name EstateName) EstateView {
+	s := EstateSubject(name)
+	v := EstateView{
+		Name:   name,
+		Spec:   EstateSpec{Environment: out.Register.Environment(s), Title: out.Register.Title(s)},
+		Status: EstateStatus{Members: out.Register.Members(name)},
+	}
+	for _, f := range out.Findings {
+		if f.NeedsAttention() && inEstate(out.Register, f.ID.Subject, name) {
+			v.Status.OpenFindings++
+		}
+	}
+	return v
+}
+
+// inEstate reports whether a subject is the estate or one of its members.
+func inEstate(reg *Register, s Subject, e EstateName) bool {
+	if s.IsEstate() {
+		return s.Estate() == e
+	}
+	return reg.Membership(s.Parcel()) == e
+}
+
+// Estates lists the commons followed by the declared estates in name order.
+func (svc *Service) Estates(ctx context.Context) ([]EstateView, error) {
+	out, err := svc.Reconcile(ctx)
+	if err != nil {
+		return nil, err
+	}
+	views := []EstateView{estateView(out, Commons)}
+	for _, e := range out.Register.Estates() {
+		views = append(views, estateView(out, e))
+	}
+	return views, nil
+}
+
+// Estate returns one estate's spec and status.
+func (svc *Service) Estate(ctx context.Context, name EstateName) (EstateView, error) {
+	out, err := svc.Reconcile(ctx)
+	if err != nil {
+		return EstateView{}, err
+	}
+	name = NewEstateName(string(name))
+	if name != Commons && !out.Register.Declared(name) {
+		return EstateView{}, fmt.Errorf("estate %q: %w", name, ErrEstateUndeclared)
+	}
+	return estateView(out, name), nil
+}
+
+// FindingFilter narrows the findings query. Zero fields do not filter.
+// Resolved findings are returned only when IncludeResolved is set or State
+// asks for them.
+type FindingFilter struct {
+	Subject         *Subject
+	Estate          *EstateName
+	Drift           DriftType
+	State           FindingState
+	IncludeResolved bool
+}
+
+// Findings returns the current findings matching the filter, in identity
+// order (S2.14).
+func (svc *Service) Findings(ctx context.Context, filter FindingFilter) ([]Finding, error) {
+	out, err := svc.Reconcile(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var fs []Finding
+	for _, f := range out.Findings {
+		switch {
+		case f.State == StateResolved && !filter.IncludeResolved && filter.State != StateResolved:
+		case filter.Subject != nil && f.ID.Subject != *filter.Subject:
+		case filter.Estate != nil && !inEstate(out.Register, f.ID.Subject, *filter.Estate):
+		case filter.Drift != "" && f.ID.Drift != filter.Drift:
+		case filter.State != "" && f.State != filter.State:
+		default:
+			fs = append(fs, f)
+		}
+	}
+	return fs, nil
+}
+
+// StandingDivergences lists the findings the owner accepted as they are:
+// resolved, with an effective accept-model decision (S2.10, design D7).
+func (svc *Service) StandingDivergences(ctx context.Context) ([]Finding, error) {
+	out, err := svc.Reconcile(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var fs []Finding
+	for _, f := range out.Findings {
+		if f.State == StateResolved && f.Outcome() == OutcomeAcceptModel {
+			fs = append(fs, f)
+		}
+	}
+	return fs, nil
+}
+
+// Record returns the register's record for (subject, fact); ok is false when
+// there is none and the effective value is the default.
+func (svc *Service) Record(ctx context.Context, s Subject, f RegisteredFact) (Record, bool, error) {
+	out, err := svc.Reconcile(ctx)
+	if err != nil {
+		return Record{}, false, err
+	}
+	rec, ok := out.Register.Record(s, f)
+	return rec, ok, nil
+}
+
+// LoggedDecision is a decision as the log holds it, marked superseded when a
+// later decision shares its key (design D3).
+type LoggedDecision struct {
+	Decision
+	Superseded bool
+}
+
+// Decisions returns the whole decision log in sequence order, superseded
+// decisions included and marked (E6.3).
+func (svc *Service) Decisions(ctx context.Context) ([]LoggedDecision, error) {
+	ds, err := svc.decisions.All(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("reading decisions: %w", err)
+	}
+	sort.SliceStable(ds, func(i, j int) bool { return ds[i].Seq < ds[j].Seq })
+	sup := Superseded(ds)
+	out := make([]LoggedDecision, len(ds))
+	for i, d := range ds {
+		out[i] = LoggedDecision{Decision: d, Superseded: sup[d.Seq]}
+	}
+	return out, nil
 }

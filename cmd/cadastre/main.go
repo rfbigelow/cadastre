@@ -13,6 +13,7 @@ import (
 
 	"github.com/rfbigelow/cadastre/cli"
 	"github.com/rfbigelow/cadastre/core"
+	"github.com/rfbigelow/cadastre/core/rules"
 	"github.com/rfbigelow/cadastre/store/postgres"
 	"github.com/rfbigelow/cadastre/surveyor/cai"
 )
@@ -36,7 +37,9 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			return core.NewService(st), nil
+			// No decision log is persisted yet (design D9): NoDecisions keeps
+			// the binary read-only over decisions until the Postgres log lands.
+			return core.NewService(st, core.NoDecisions{}, rules.Starter(), core.StarterSuppliers(core.SourceCAI)), nil
 		},
 		Surveyors: func(ctx context.Context) ([]core.Surveyor, error) {
 			sc := scopes

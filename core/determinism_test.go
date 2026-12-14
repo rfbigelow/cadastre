@@ -153,3 +153,44 @@ func TestContinuousComputationEqualsReplay(t *testing.T) {
 	}
 	sameOutput(t, "continuous vs replay", continuous, replay)
 }
+
+// Decisions apply in sequence order whatever order the DecisionLog returns
+// them in, so reconciliation stays pure for any log implementation (E6.4).
+func TestDecisionLogOrderDoesNotMatter(t *testing.T) {
+	a := core.ParcelSubject(mustID(t, pName))
+	rows := concat(
+		parcelRows(t, pName, "us-central1", core.Labels{"estate": "billing"}),
+		parcelRows(t, qName, "us-west1", nil),
+	)
+	// Later decisions on the same key must win: a ends in billing, titled
+	// deliberately-mine, with a pin that disagrees with nothing.
+	log := seq(declare("payments"), declare("billing"),
+		classify(a, core.FactMembership, "payments"),
+		classify(a, core.FactTitle, string(core.TitleOrphan)),
+		classify(a, core.FactMembership, "billing"),
+		classify(a, core.FactTitle, string(core.TitleDeliberatelyMine)))
+	in := core.Input{
+		Facts:     rows,
+		Coverage:  map[core.Scope]core.CoverageStatus{testScope: core.Covered},
+		Decisions: log,
+		Rules:     rules.Starter(),
+		Suppliers: fakeSuppliers,
+		Now:       t0,
+	}
+	want := core.Reconcile(in)
+	if got := want.Register.Membership(a.Parcel()); got != "billing" {
+		t.Fatalf("membership = %q, want the later decision's billing", got)
+	}
+	if got := want.Register.Title(a); got != core.TitleDeliberatelyMine {
+		t.Fatalf("title = %q, want the later decision's deliberately-mine", got)
+	}
+	rng := rand.New(rand.NewSource(2))
+	for i := 0; i < 20; i++ {
+		shuffled := in
+		shuffled.Decisions = append([]core.Decision(nil), log...)
+		rng.Shuffle(len(shuffled.Decisions), func(i, j int) {
+			shuffled.Decisions[i], shuffled.Decisions[j] = shuffled.Decisions[j], shuffled.Decisions[i]
+		})
+		sameOutput(t, "shuffled decisions", want, core.Reconcile(shuffled))
+	}
+}

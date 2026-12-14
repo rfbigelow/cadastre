@@ -206,3 +206,31 @@ func TestRegisterMembersPartition(t *testing.T) {
 		t.Errorf("declared estates = %v", e)
 	}
 }
+
+// Admits mirrors what the register accepts from a classify decision: the
+// commons or a declared estate as membership, and estate facts only for
+// declared estates. Accept-reality is checked against it before appending.
+func TestRegisterAdmits(t *testing.T) {
+	p := core.ParcelSubject(mustID(t, pName))
+	reg := core.ResolveRegister(parcelRows(t, pName, "", nil), seq(declare("payments")))
+	cases := []struct {
+		name  string
+		s     core.Subject
+		f     core.RegisteredFact
+		value string
+		want  bool
+	}{
+		{"parcel to declared estate", p, core.FactMembership, "payments", true},
+		{"parcel to commons", p, core.FactMembership, string(core.Commons), true},
+		{"parcel to undeclared estate", p, core.FactMembership, "ghost", false},
+		{"parcel environment", p, core.FactEnvironment, "prod", true},
+		{"estate membership", core.EstateSubject("payments"), core.FactMembership, "payments", false},
+		{"declared estate environment", core.EstateSubject("payments"), core.FactEnvironment, "prod", true},
+		{"undeclared estate environment", core.EstateSubject("ghost"), core.FactEnvironment, "prod", false},
+	}
+	for _, c := range cases {
+		if got := reg.Admits(c.s, c.f, c.value); got != c.want {
+			t.Errorf("%s: Admits = %v, want %v", c.name, got, c.want)
+		}
+	}
+}

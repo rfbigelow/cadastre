@@ -1,6 +1,9 @@
 package core
 
-import "time"
+import (
+	"sort"
+	"time"
+)
 
 // DriftType classifies a finding's divergence (S2.4, S2.5). Projection
 // disagreement and existence drift arrive in later changes.
@@ -124,6 +127,15 @@ func (d Decision) Key() DecisionKey {
 	default:
 		return DecisionKey{Kind: d.Kind, Subject: d.Subject}
 	}
+}
+
+// InSequence returns a copy of the log sorted by Seq, so that consumers that
+// let later decisions win do not depend on the order a DecisionLog returns
+// them in (E6.4).
+func InSequence(log []Decision) []Decision {
+	out := append([]Decision(nil), log...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Seq < out[j].Seq })
+	return out
 }
 
 // Superseded reports, for a log in sequence order, which decisions a later

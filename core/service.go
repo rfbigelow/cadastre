@@ -184,18 +184,19 @@ func (svc *Service) RawPayload(ctx context.Context, subject ParcelIdentity, surv
 
 // Command rejections. A rejected command appends nothing (S2.14, S6.9).
 var (
-	ErrInvalidEstateName        = errors.New("estate name must not be empty")
-	ErrEstateDeclared           = errors.New("estate is already declared")
-	ErrCommonsReserved          = errors.New("the commons always exists and cannot be declared or classified")
-	ErrEstateUndeclared         = errors.New("estate is not declared")
-	ErrUnknownParcel            = errors.New("parcel is not among the currently existing parcels")
-	ErrInvalidEnvironment       = errors.New("environment must not be empty")
-	ErrInvalidSubject           = errors.New("subject must be a parcel or an estate")
-	ErrFindingAbsent            = errors.New("no such finding in the current reconciliation")
-	ErrStaleFingerprint         = errors.New("fingerprint does not match the finding's current evidence")
-	ErrAcceptRealityConformance = errors.New("accept-reality applies only to findings on a registered fact; use waive to accept a conformance finding")
-	ErrInvalidOutcome           = errors.New("outcome must be accept-reality, accept-model, or waive")
-	ErrExpiryWithoutWaiver      = errors.New("only a waiver may carry an expiry")
+	ErrInvalidEstateName         = errors.New("estate name must not be empty")
+	ErrEstateDeclared            = errors.New("estate is already declared")
+	ErrCommonsReserved           = errors.New("the commons always exists and cannot be declared or classified")
+	ErrEstateUndeclared          = errors.New("estate is not declared")
+	ErrUnknownParcel             = errors.New("parcel is not among the currently existing parcels")
+	ErrInvalidEnvironment        = errors.New("environment must not be empty")
+	ErrInvalidSubject            = errors.New("subject must be a parcel or an estate")
+	ErrFindingAbsent             = errors.New("no such finding in the current reconciliation")
+	ErrStaleFingerprint          = errors.New("fingerprint does not match the finding's current evidence")
+	ErrAcceptRealityConformance  = errors.New("accept-reality applies only to findings on a registered fact; use waive to accept a conformance finding")
+	ErrAcceptRealityInadmissible = errors.New("accept-reality would record a value the register cannot admit")
+	ErrInvalidOutcome            = errors.New("outcome must be accept-reality, accept-model, or waive")
+	ErrExpiryWithoutWaiver       = errors.New("only a waiver may carry an expiry")
 )
 
 // input assembles the engine's input from the two ground-truth ports, the
@@ -387,8 +388,12 @@ func (svc *Service) Adjudicate(ctx context.Context, a Adjudication) (Decision, e
 		return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrStaleFingerprint)
 	}
 	if a.Outcome == OutcomeAcceptReality {
-		if _, ok := f.ID.Fact.Registered(); !ok {
+		fact, ok := f.ID.Fact.Registered()
+		if !ok {
 			return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrAcceptRealityConformance)
+		}
+		if !out.Register.Admits(f.ID.Subject, fact, f.ObservedClaim) {
+			return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrAcceptRealityInadmissible)
 		}
 		return svc.append(ctx, Decision{
 			Kind: DecideClassify, Subject: f.ID.Subject, Fact: f.ID.Fact, Value: f.ObservedClaim,

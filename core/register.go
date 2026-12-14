@@ -73,6 +73,7 @@ func ResolveRegister(rows []FactRow, decisions []Decision) *Register {
 	}
 	sort.Slice(r.parcels, func(i, j int) bool { return r.parcels[i].String() < r.parcels[j].String() })
 
+	decisions = InSequence(decisions)
 	for _, d := range decisions {
 		if d.Kind == DecideDeclareEstate && d.Subject.IsEstate() && !r.declared[d.Subject.Estate()] {
 			r.declared[d.Subject.Estate()] = true
@@ -139,6 +140,13 @@ func (r *Register) applies(s Subject, f RegisteredFact, value string) bool {
 		return r.declared[s.Estate()]
 	}
 	return s.IsParcel()
+}
+
+// Admits reports whether a classify decision recording value for (subject,
+// fact) would take effect: the register ignores one that would break the
+// partition or classify an undeclared estate.
+func (r *Register) Admits(s Subject, f RegisteredFact, value string) bool {
+	return r.applies(s, f, value)
 }
 
 // Record returns the record for (subject, fact), if one exists.

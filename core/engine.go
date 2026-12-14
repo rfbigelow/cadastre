@@ -41,10 +41,11 @@ func (o Output) Finding(id FindingID) (Finding, bool) {
 // findings. Subjects, rules, and findings are sorted, so output does not
 // depend on input order; decisions apply in sequence order (E6.4, S6.1).
 func Reconcile(in Input) Output {
-	reg := ResolveRegister(in.Facts, in.Decisions)
+	decisions := InSequence(in.Decisions)
+	reg := ResolveRegister(in.Facts, decisions)
 
 	adjudications := make(map[FindingID]Decision)
-	for _, d := range in.Decisions {
+	for _, d := range decisions {
 		if d.Kind == DecideAdjudicate {
 			adjudications[d.Finding()] = d
 		}

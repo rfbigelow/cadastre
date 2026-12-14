@@ -15,7 +15,9 @@ Invariants (E6). Any change that breaks one is a blocker:
   of superseded.
 - **E6.4 rebuildable:** state that exists only in a projection (register,
   findings, scores) and could not be rebuilt by replaying observations and
-  decisions.
+  decisions; or reconciliation output that depends on the order a port
+  returns facts or decisions in (decisions apply in `Seq` order, via
+  `core.InSequence`).
 - **E6.5 coverage:** absence treated as "observed absent" without checking the
   survey's coverage, or `unknown` scored as a failure.
 - **E6.6 pins:** re-induction that overwrites a pinned (adjudicated) record

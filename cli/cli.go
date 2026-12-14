@@ -108,13 +108,16 @@ func (a *App) renderSyncOutcome(output string, s *core.Survey) error {
 }
 
 type parcelDTO struct {
-	Identity  string            `json:"identity"`
-	Name      string            `json:"name,omitempty"`
-	AssetType string            `json:"assetType,omitempty"`
-	Location  string            `json:"location,omitempty"`
-	Estate    string            `json:"estate"`
-	Title     string            `json:"title"`
-	Labels    map[string]string `json:"labels,omitempty"`
+	Identity  string `json:"identity"`
+	Name      string `json:"name,omitempty"`
+	AssetType string `json:"assetType,omitempty"`
+	Location  string `json:"location,omitempty"`
+	Estate    string `json:"estate"`
+	Title     string `json:"title"`
+	// Environment is the effective environment (own, else the estate's);
+	// empty when unset. JSON only: the text columns are unchanged.
+	Environment string            `json:"environment"`
+	Labels      map[string]string `json:"labels,omitempty"`
 }
 
 func (a *App) parcelsListCmd(output *string) *cobra.Command {
@@ -133,13 +136,14 @@ func (a *App) parcelsListCmd(output *string) *cobra.Command {
 			dtos := make([]parcelDTO, 0, len(parcels))
 			for _, p := range parcels {
 				dtos = append(dtos, parcelDTO{
-					Identity:  p.Identity.String(),
-					Name:      string(p.Name),
-					AssetType: string(p.AssetType),
-					Location:  string(p.Location),
-					Estate:    string(p.Estate),
-					Title:     string(p.Title),
-					Labels:    p.Labels,
+					Identity:    p.Identity.String(),
+					Name:        string(p.Name),
+					AssetType:   string(p.AssetType),
+					Location:    string(p.Location),
+					Estate:      string(p.Estate),
+					Title:       string(p.Title),
+					Environment: string(p.Environment),
+					Labels:      p.Labels,
 				})
 			}
 			if *output == "json" {

@@ -13,20 +13,20 @@ Touches: `core/parcel.go`, `core/subject.go` (new), `core/decision.go` (new),
 their new `_test.go` files. Depends on: nothing. Not parallel-safe internally:
 1.2–1.4 build on 1.1.
 
-- [ ] 1.1 Implement `Subject` (parcel | estate), `RegisteredFact`, `FactRef`,
+- [x] 1.1 Implement `Subject` (parcel | estate), `RegisteredFact`, `FactRef`,
       and the value types `EstateName` (with the commons), `Environment`
       (with unset), and `Title` (three titles, orphan default) per design D2,
       and verify unit tests cover ordering/comparability of subjects and
       canonical forms of the values
-- [ ] 1.2 Implement `Decision` with kinds `declare-estate`, `classify`,
+- [x] 1.2 Implement `Decision` with kinds `declare-estate`, `classify`,
       `adjudicate`, its key function, and derived supersession over an ordered
       slice per D3; verify unit tests cover key equality for each kind and that
       a later decision on the same key marks the earlier one superseded
-- [ ] 1.3 Define the `DecisionLog` port and `NoDecisions` per D9, implement the
+- [x] 1.3 Define the `DecisionLog` port and `NoDecisions` per D9, implement the
       in-memory decision log in `store/memory` (sequence-assigning, append-only,
       returns in order), and verify tests cover ordering and that `NoDecisions`
       rejects appends with `ErrNoDecisionLog`
-- [ ] 1.4 Define the read-only `RegisterView` that rule selectors and the
+- [x] 1.4 Define the read-only `RegisterView` that rule selectors and the
       recording `Facts` view consume (D6): record lookup per (subject,
       registered fact), effective membership, effective environment, title,
       the declared estates, and the members of an estate; verify `go build
@@ -38,7 +38,7 @@ their new `_test.go` files. Depends on: nothing. Not parallel-safe internally:
 Touches: `core/register.go` (new), `core/register_test.go` (new). Depends on:
 group 1. Disjoint from every file group 3 touches.
 
-- [ ] 2.1 Implement `Record`, `Register`, and resolution per D4 — adjudicated
+- [x] 2.1 Implement `Record`, `Register`, and resolution per D4 — adjudicated
       from effective classification decisions, else induced from the `estate`
       and `environment` labels (membership only when the estate is declared),
       else no record with defaults on read — and verify unit tests cover every
@@ -48,7 +48,7 @@ group 1. Disjoint from every file group 3 touches.
       "Induction follows the observation", "Label induces environment
       override", "No labels induce nothing") at the register level, by
       resolving a register from constructed fact rows and decisions
-- [ ] 2.2 Implement effective environment (override, else estate, else unset)
+- [x] 2.2 Implement effective environment (override, else estate, else unset)
       and effective title, make `Register` satisfy `RegisterView` (1.4), and
       verify unit tests cover the three inheritance scenarios in specs/estates
       ("Member inherits the estate environment", "Override wins over
@@ -61,7 +61,7 @@ Touches: `core/rule.go` (new), `core/facts.go` (new), `core/evidence.go`
 group 1 (tests use a stub `RegisterView`, never the group 2 register).
 Disjoint from every file group 2 touches.
 
-- [ ] 3.1 Implement the `Rule` interface, the result type (`not-applicable |
+- [x] 3.1 Implement the `Rule` interface, the result type (`not-applicable |
       pass | fail | waived | unknown`), the recording `Facts` view with
       per-key label reads, the fact-supplier table as an explicit input, and
       the unobservable → `unknown` path per D6; verify unit tests cover the
@@ -70,12 +70,12 @@ Disjoint from every file group 2 touches.
       key), "No surveyor supplies the fact" and "Supplying source never
       covered the scope" (result only; the no-finding half is 4.1), "Covered
       but absent is not unknown", and "Evidence covers aggregate reads"
-- [ ] 3.2 Implement the evidence fingerprint (SHA-256 over sorted canonical
+- [x] 3.2 Implement the evidence fingerprint (SHA-256 over sorted canonical
       tuples) per D7 and verify tests cover "Cosmetic churn leaves the
       fingerprint unchanged" (label order; location casing with locations
       built through `NewLocation`), "Unrelated label change leaves the
       fingerprint unchanged", and "Material change alters the fingerprint"
-- [ ] 3.3 Implement the starter rules `parcel-assigned`, `environment-set`, and
+- [x] 3.3 Implement the starter rules `parcel-assigned`, `environment-set`, and
       `estate-single-location` in `core/rules` with `rules.Starter()` and
       verify unit tests (against a stub `RegisterView`) cover "Starter rules
       on an unaligned estate", "Inherited environment satisfies
@@ -89,7 +89,7 @@ Touches: `core/engine.go` (new), `core/finding.go` (new), and their
 `_test.go` files. Depends on: groups 2 and 3. Not parallel-safe internally:
 4.2 and 4.3 build on 4.1.
 
-- [ ] 4.1 Implement `Reconcile(Input) Output` per D5: build the register,
+- [x] 4.1 Implement `Reconcile(Input) Output` per D5: build the register,
       evaluate every rule for every subject with waiver precedence, emit
       conformance findings for `fail` and classification-drift findings for
       disagreeing pins, each with identity, both claims, and fingerprint
@@ -101,13 +101,13 @@ Touches: `core/engine.go` (new), `core/finding.go` (new), and their
       case of "Each result is reachable", and the no-finding half of "No
       surveyor supplies the fact" and "Supplying source never covered the
       scope"
-- [ ] 4.2 Verify determinism per D10: a test that shuffles observation and
+- [x] 4.2 Verify determinism per D10: a test that shuffles observation and
       rule order and asserts identical output ("Same inputs, same outputs"),
       and a test that reconciles step-wise after each scripted survey/decision
       versus once over the accumulated ground truth and asserts identical
       final register and findings ("Continuous computation equals replay",
       S6.1)
-- [ ] 4.3 Implement derived finding state with waiver expiry against the
+- [x] 4.3 Implement derived finding state with waiver expiry against the
       `now` input and verify tests cover "Identical evidence does not
       re-raise" (state part), "Changed evidence reopens", "Expired waiver
       reopens" (including now equal to the expiry), "Waive without expiry"
@@ -122,7 +122,7 @@ the tree building after the constructor changes — every existing
 `cmd/cadastre/main.go`. Depends on: group 4. Not parallel-safe internally:
 every task edits `core/service.go`.
 
-- [ ] 5.1 Extend `Service` to take the `DecisionLog`, the rule set, and the
+- [x] 5.1 Extend `Service` to take the `DecisionLog`, the rule set, and the
       supplier table, update every existing `NewService` caller so `go build
       ./...` and `go test ./...` stay green, and implement the commands
       `DeclareEstate`, `AssignParcel`, `SetEnvironment`, `SetTitle` with
@@ -133,7 +133,7 @@ every task edits `core/service.go`.
       rejected", "Invalid title rejected", "Classification appears in the
       log", "Every owner declaration is logged", and "Rejected command leaves
       no trace" for each of these commands' rejection causes
-- [ ] 5.2 Implement `Adjudicate` per D8 (finding must exist, fingerprint must
+- [x] 5.2 Implement `Adjudicate` per D8 (finding must exist, fingerprint must
       match, accept-reality only on registered facts; accept-reality appended
       as a `classify` decision per D4) and verify tests, which read the
       current fingerprint by calling `Reconcile` over the memory store and
@@ -144,7 +144,7 @@ every task edits `core/service.go`.
       fingerprint", "Adjudicating an absent finding is rejected", "Superseded
       decision is retained", and "Rejected command leaves no trace" for the
       adjudication rejection causes
-- [ ] 5.3 Implement the queries `Estates`, `Estate` (spec + status per
+- [x] 5.3 Implement the queries `Estates`, `Estate` (spec + status per
       specs/estates), `Findings` with subject/estate/type/state filters and
       resolved-only-on-request, `StandingDivergences`, and `Record`; rewrite
       `ListParcels` to join current facts with the register (estate, title,
@@ -160,7 +160,7 @@ every task edits `core/service.go`.
       the register", and "Listing carries effective environment", and that
       the existing `core/service_test.go` parcel tests ("Listing reflects
       observed identities", "Uncovered parcels are not dropped") still pass
-- [ ] 5.4 Verify the partition and append-only properties: a test applying
+- [x] 5.4 Verify the partition and append-only properties: a test applying
       random sequences of declare/assign/set/adjudicate commands (including
       rejected ones) through the service and asserting after each step that
       every currently existing parcel maps to exactly one estate ("Partition
@@ -174,7 +174,7 @@ Touches: 6.1 — `core/cycle_test.go` (new); 6.2 — `cmd/cadastre/main.go`,
 6.3 — no files. Depends on: group 5. 6.1 and 6.2 are parallel-safe with each
 other; 6.3 runs after 6.2.
 
-- [ ] 6.1 Write the S6.2 cycle test in `core`: fake surveyor → ingest →
+- [x] 6.1 Write the S6.2 cycle test in `core`: fake surveyor → ingest →
       reconcile → findings → declare/assign/adjudicate → re-survey with
       identical, cosmetically changed, and materially changed evidence →
       re-reconcile, asserting each stage through the `Service` API only
@@ -183,14 +183,24 @@ other; 6.3 runs after 6.2.
       finding", "Identity is stable across surveys", "Identical evidence does
       not re-raise", "Changed evidence reopens"); verify with `go test ./core
       -run Cycle`
-- [ ] 6.2 Wire `core.NoDecisions{}` and `rules.Starter()` in the composition
+- [x] 6.2 Wire `core.NoDecisions{}` and `rules.Starter()` in the composition
       root, keep the CLI text columns unchanged while JSON gains effective
       environment, and verify `go build ./...`, `go vet ./...`,
       `TestCoreImportsOnlyStdlib`, and the existing CLI golden/JSON tests in
       `cli/cli_test.go` pass with `parcels_list.golden` unchanged
-- [ ] 6.3 Run `cadastre parcels list` (text and `-o json`) and `cadastre
+- [x] 6.3 Run `cadastre parcels list` (text and `-o json`) and `cadastre
       freshness` against the existing local Postgres and verify the text
       output is unchanged from before this change (every parcel in the
       commons, title orphan), the JSON differs only by the added effective
       environment field, and `cadastre --help` lists no decision command
       (manual check; record the output in the task's completion note)
+
+      Completion note (2026-12-13, local Postgres, last survey
+      2026-08-30T02:57:14Z, 216 parcels): outputs captured from a `main`
+      build before any code change and from this branch, then diffed.
+      `parcels list` text: byte-identical, all 216 parcels `commons` /
+      `orphan`. `parcels list -o json`: every parcel identical except the
+      added `"environment": ""` field. `freshness`: identical
+      (`Last survey: 2026-08-30T02:57:14Z (complete)`). `--help`:
+      identical; its commands are completion, freshness, help, parcels,
+      and sync, so there is no decision command.

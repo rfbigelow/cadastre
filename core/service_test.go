@@ -30,7 +30,7 @@ func resource(t *testing.T, name string) fake.Resource {
 // GCP or Postgres (survey spec: "Ingest driven without GCP"; task 3.1).
 func TestListingAfterIngest(t *testing.T) {
 	ctx := context.Background()
-	svc := core.NewService(memory.New())
+	svc := newService(memory.New())
 	f := &fake.Surveyor{Scopes: map[string]fake.ScopeContent{
 		"projects/p": {Resources: []fake.Resource{resource(t, "//compute.googleapis.com/projects/p/instances/vm")}},
 	}}
@@ -63,7 +63,7 @@ func TestListingAfterIngest(t *testing.T) {
 // (parcels spec: "Uncovered parcels are not dropped", E6.5).
 func TestUncoveredParcelsNotDropped(t *testing.T) {
 	ctx := context.Background()
-	svc := core.NewService(memory.New())
+	svc := newService(memory.New())
 	res := resource(t, "//compute.googleapis.com/projects/p/instances/vm")
 
 	ok := &fake.Surveyor{Scopes: map[string]fake.ScopeContent{"projects/p": {Resources: []fake.Resource{res}}}}
@@ -89,7 +89,7 @@ func TestUncoveredParcelsNotDropped(t *testing.T) {
 // (observed absent, not merely unobserved).
 func TestObservedAbsenceRemovesParcel(t *testing.T) {
 	ctx := context.Background()
-	svc := core.NewService(memory.New())
+	svc := newService(memory.New())
 	res := resource(t, "//compute.googleapis.com/projects/p/instances/vm")
 
 	ok := &fake.Surveyor{Scopes: map[string]fake.ScopeContent{"projects/p": {Resources: []fake.Resource{res}}}}
@@ -113,7 +113,7 @@ func TestObservedAbsenceRemovesParcel(t *testing.T) {
 
 func TestFreshness(t *testing.T) {
 	ctx := context.Background()
-	svc := core.NewService(memory.New())
+	svc := newService(memory.New())
 
 	fr, err := svc.Freshness(ctx)
 	if err != nil {
@@ -147,7 +147,7 @@ func TestFreshness(t *testing.T) {
 }
 
 func TestIngestRejectsUnfinishedSurvey(t *testing.T) {
-	svc := core.NewService(memory.New())
+	svc := newService(memory.New())
 	s := core.BeginSurvey(day(1))
 	if err := svc.IngestSurvey(context.Background(), s); err == nil {
 		t.Error("ingest must reject an unfinished survey")

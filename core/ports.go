@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"errors"
 	"time"
 )
 
@@ -84,3 +85,29 @@ type Store interface {
 	// started at surveyAt.
 	RawPayload(ctx context.Context, subject ParcelIdentity, surveyAt time.Time) ([]byte, error)
 }
+
+// DecisionLog is the persistence port for the decision stream (design D9):
+// the second ground-truth stream beside the observation change-log. It is
+// append-only by contract (E6.3): there is no update or delete. Append must
+// be atomic, so a failed append leaves no decision behind.
+type DecisionLog interface {
+	// Append records a decision, assigning its sequence, and returns it.
+	Append(ctx context.Context, d Decision) (Decision, error)
+
+	// All returns every decision in sequence order.
+	All(ctx context.Context) ([]Decision, error)
+}
+
+// ErrNoDecisionLog is returned by NoDecisions on any append.
+var ErrNoDecisionLog = errors.New("no decision log is configured; decisions cannot be recorded")
+
+// NoDecisions is an explicitly empty decision log: All is empty and Append
+// fails with ErrNoDecisionLog. The composition root wires it until decisions
+// are persisted (design D9).
+type NoDecisions struct{}
+
+func (NoDecisions) Append(context.Context, Decision) (Decision, error) {
+	return Decision{}, ErrNoDecisionLog
+}
+
+func (NoDecisions) All(context.Context) ([]Decision, error) { return nil, nil }

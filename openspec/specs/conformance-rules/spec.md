@@ -1,0 +1,119 @@
+# conformance-rules Specification
+
+## Purpose
+
+Conformance rules as code — a selector over registered facts and a predicate
+over registered and surveyed facts — evaluated multi-valued per subject, with
+honest `unknown` where the needed fact cannot be observed.
+
+## Requirements
+
+### Requirement: A rule is a named selector and predicate evaluated multi-valued
+
+Each rule SHALL have a stable name, a selector deciding which subjects it
+applies to, and a predicate. Evaluation of a rule against a subject SHALL yield
+exactly one of `not-applicable` (selector does not match), `pass`, `fail`,
+`waived` (an effective waiver covers this subject and rule), or `unknown` (the
+predicate needed a fact that cannot be observed). Rules SHALL be defined in
+code and SHALL NOT be changeable at run time. (S2.8, E4.5; *conformance rule*
+in E1.)
+
+#### Scenario: Each result is reachable
+
+- **WHEN** rules are evaluated against five subjects constructed so that one
+  is outside the rule's selector, one satisfies the predicate, one violates
+  it, one violates it under an unexpired waiver, and one is evaluated by a
+  rule whose predicate reads a fact key no surveyor supplies
+- **THEN** the results are, respectively, not-applicable, pass, fail, waived,
+  and unknown
+
+#### Scenario: Waiver takes precedence over failure
+
+- **WHEN** a subject would fail a rule and an unexpired waiver covers that
+  (subject, rule)
+- **THEN** the result is waived, not fail
+
+### Requirement: Selectors read the register; predicates read register and observations
+
+A selector SHALL be decided from registered facts (membership, environment,
+title) and parcel identity only. A predicate SHALL read registered facts and
+currently valid surveyed facts, and MAY aggregate over an estate's members.
+(S2.8.)
+
+#### Scenario: Aggregate predicate over members
+
+- **WHEN** the single-location rule is evaluated for an estate whose members
+  have observed locations `us-central1`, `us-central1`, and `global`
+- **THEN** the rule passes, because only regional locations are compared
+
+#### Scenario: Aggregate predicate detects disagreement
+
+- **WHEN** the single-location rule is evaluated for an estate whose members
+  have observed locations `us-central1` and `us-west1`
+- **THEN** the rule fails for the estate as subject, and the conformance
+  finding's observed claim lists both `us-central1` and `us-west1`
+
+### Requirement: Unobservable facts yield unknown, never failure
+
+When a predicate reads a fact that no surveyor supplies, or whose supplying
+source has never covered the subject's scope, the result SHALL be `unknown`.
+A fact that a covering survey simply did not observe for the subject SHALL be
+treated as observed absent, not unknown. (S2.8, E3.4, E6.5, S6.6.)
+
+#### Scenario: No surveyor supplies the fact
+
+- **WHEN** a rule's predicate reads a fact key for which no surveyor is
+  registered
+- **THEN** the result is unknown and no finding is raised
+
+#### Scenario: Supplying source never covered the scope
+
+- **WHEN** a rule's predicate reads a fact key whose only registered supplier
+  has not covered the scope in which the parcel was observed
+- **THEN** the result is unknown and no finding is raised
+
+#### Scenario: Covered but absent is not unknown
+
+- **WHEN** a rule's predicate reads the labels fact for a parcel that a covering
+  survey observed with no labels
+- **THEN** the predicate sees no labels and evaluates to pass or fail, not
+  unknown
+
+### Requirement: Every evaluation records the evidence it consulted
+
+Each evaluation SHALL record the set of (subject, fact, normalized value) it
+read, and that set SHALL be the sole basis of the finding's evidence
+fingerprint. (S2.8, S2.11.)
+
+#### Scenario: Evidence covers aggregate reads
+
+- **WHEN** the single-location rule fails for an estate with two members
+- **THEN** the recorded evidence includes the estate's member set it read
+  and, for each of the two members, a (member, location, normalized location)
+  entry
+
+### Requirement: Three starter rules ship
+
+The rule set SHALL include: `parcel-assigned` (every parcel; fails while the
+parcel is in the commons), `environment-set` (every parcel; fails while the
+effective environment is unset), and `estate-single-location` (every declared
+estate with at least two members having regional locations; fails when those
+locations differ; `global` and unset locations are ignored). (S2.8, S4.1.)
+
+#### Scenario: Starter rules on an unaligned estate
+
+- **WHEN** an estate with no decisions and no labels is evaluated
+- **THEN** `parcel-assigned` and `environment-set` fail for every parcel and
+  `estate-single-location` is not-applicable everywhere
+
+#### Scenario: Inherited environment satisfies environment-set
+
+- **WHEN** a parcel with no environment of its own is a member of an estate
+  whose environment is `prod`
+- **THEN** `environment-set` passes for that parcel
+
+#### Scenario: Fewer than two regional members is not applicable
+
+- **WHEN** a declared estate has one member located in `us-central1` and one
+  member located in `global`
+- **THEN** `estate-single-location` is not-applicable for that estate

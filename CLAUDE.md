@@ -18,6 +18,8 @@ openspec validate --all --strict    # check specs and changes
 
 - `core/`: the pure domain model, reconciliation engine, and ports. It must not
   import GCP or database packages; `core/arch_test.go` enforces this.
+  Conformance rules live in `core/rules`, which imports `core`; the engine
+  takes rules as input, so `core` never imports `core/rules`.
 - Adapters: `surveyor/cai` (Cloud Asset Inventory), `surveyor/fake`,
   `store/postgres`, `store/memory`.
 - Presentation: `cli/` today, a Bubble Tea TUI later. Both are thin layers over

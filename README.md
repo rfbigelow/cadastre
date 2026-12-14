@@ -21,9 +21,13 @@ it never provisions or mutates.
 
 v1 in progress. The `first-survey` slice is implemented and verified against
 a real estate: CAI survey → change-log persistence → CLI (`sync`,
-`parcels list`, `freshness`). Every observed parcel currently lands in the
-**commons** with title *orphan* — an honest picture of an unadjudicated
-estate. Next up: the register and the pure reconciliation engine.
+`parcels list`, `freshness`). The `first-reconciliation` slice adds, in core
+only, the domain model (estates, the register with provenance, decisions),
+the pure reconciliation engine, the three starter conformance rules, atomic
+findings with evidence fingerprints, and adjudication, proven end to end
+with the fake surveyor and in-memory stores. Decisions are not persisted
+yet, so the binary still shows every parcel in the **commons** with title
+*orphan*. Next up: the Postgres decision log and CLI adjudication.
 
 ## How it works
 

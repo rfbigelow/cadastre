@@ -54,6 +54,11 @@ Specs and changes (`openspec/`):
 
 - Synonyms for the cadastral vocabulary (estate, parcel, title, survey,
   commons, register, finding, decision) in code, CLI text or specs.
+- Renaming or removing a CLI JSON field, or changing its type: this breaks
+  the future MCP projection (S2.25, G6.2). Adding a field does not.
+- A CLI write command that calls more than one core command, or that fills in
+  a fingerprint the owner did not supply (decisions are bound to the evidence
+  the owner saw, S2.11).
 - CLI golden files under `cli/testdata/` that changed without a matching
   change in behavior.
 - README "Status", CLAUDE.md or specs that no longer match the code.

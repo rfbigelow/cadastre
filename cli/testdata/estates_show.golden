@@ -1,0 +1,6 @@
+name: payments
+environment: prod
+title: deliberately-mine
+findings: 0
+members: 1
+  //compute.googleapis.com/projects/p/instances/vm

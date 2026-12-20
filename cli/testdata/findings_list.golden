@@ -1,0 +1,3 @@
+HANDLE    FINGERPRINT  STATE  DRIFT        FACT             REGISTER                       OBSERVED  SUBJECT
+65ddd1b2  95a08b3a     open   conformance  environment-set  an effective environment       unset     //compute.googleapis.com/projects/p/instances/vm
+4482a216  1e5abe1e     open   conformance  parcel-assigned  assigned to a declared estate  commons   //compute.googleapis.com/projects/p/instances/vm

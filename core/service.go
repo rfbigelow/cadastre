@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -197,6 +198,7 @@ var (
 	ErrAcceptRealityInadmissible = errors.New("accept-reality would record a value the register cannot admit")
 	ErrInvalidOutcome            = errors.New("outcome must be accept-reality, accept-model, or waive")
 	ErrExpiryWithoutWaiver       = errors.New("only a waiver may carry an expiry")
+	ErrWaiverWithoutReason       = errors.New("a waiver requires a reason")
 )
 
 // input assembles the engine's input from the two ground-truth ports, the
@@ -376,6 +378,9 @@ func (svc *Service) Adjudicate(ctx context.Context, a Adjudication) (Decision, e
 	if !a.Expiry.IsZero() && a.Outcome != OutcomeWaive {
 		return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrExpiryWithoutWaiver)
 	}
+	if a.Outcome == OutcomeWaive && strings.TrimSpace(a.Reason) == "" {
+		return Decision{}, fmt.Errorf("adjudicate %s: %w", a.Finding, ErrWaiverWithoutReason)
+	}
 	out, err := svc.reconcile(ctx)
 	if err != nil {
 		return Decision{}, err
@@ -483,6 +488,7 @@ func (svc *Service) Estate(ctx context.Context, name EstateName) (EstateView, er
 type FindingFilter struct {
 	Subject         *Subject
 	Estate          *EstateName
+	Fact            *FactRef
 	Drift           DriftType
 	State           FindingState
 	IncludeResolved bool
@@ -501,6 +507,7 @@ func (svc *Service) Findings(ctx context.Context, filter FindingFilter) ([]Findi
 		case f.State == StateResolved && !filter.IncludeResolved && filter.State != StateResolved:
 		case filter.Subject != nil && f.ID.Subject != *filter.Subject:
 		case filter.Estate != nil && !inEstate(out.Register, f.ID.Subject, *filter.Estate):
+		case filter.Fact != nil && f.ID.Fact != *filter.Fact:
 		case filter.Drift != "" && f.ID.Drift != filter.Drift:
 		case filter.State != "" && f.State != filter.State:
 		default:

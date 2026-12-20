@@ -9,7 +9,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"text/tabwriter"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -39,9 +38,9 @@ func (a *App) Root() *cobra.Command {
 	root.PersistentFlags().StringVarP(&output, "output", "o", "text", "output format: text or json")
 
 	root.AddCommand(a.syncCmd(&output))
-	parcels := &cobra.Command{Use: "parcels", Short: "Work with parcels"}
-	parcels.AddCommand(a.parcelsListCmd(&output))
-	root.AddCommand(parcels)
+	root.AddCommand(a.parcelsCmd(&output))
+	root.AddCommand(a.estatesCmd(&output))
+	root.AddCommand(a.findingsCmd(&output))
 	root.AddCommand(a.freshnessCmd(&output))
 	return root
 }
@@ -105,59 +104,6 @@ func (a *App) renderSyncOutcome(output string, s *core.Survey) error {
 		return ErrTotalFailure
 	}
 	return nil
-}
-
-type parcelDTO struct {
-	Identity  string `json:"identity"`
-	Name      string `json:"name,omitempty"`
-	AssetType string `json:"assetType,omitempty"`
-	Location  string `json:"location,omitempty"`
-	Estate    string `json:"estate"`
-	Title     string `json:"title"`
-	// Environment is the effective environment (own, else the estate's);
-	// empty when unset. JSON only: the text columns are unchanged.
-	Environment string            `json:"environment"`
-	Labels      map[string]string `json:"labels,omitempty"`
-}
-
-func (a *App) parcelsListCmd(output *string) *cobra.Command {
-	return &cobra.Command{
-		Use:   "list",
-		Short: "List the estate's parcels",
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			svc, err := a.Connect(cmd.Context())
-			if err != nil {
-				return err
-			}
-			parcels, err := svc.ListParcels(cmd.Context())
-			if err != nil {
-				return err
-			}
-			dtos := make([]parcelDTO, 0, len(parcels))
-			for _, p := range parcels {
-				dtos = append(dtos, parcelDTO{
-					Identity:    p.Identity.String(),
-					Name:        string(p.Name),
-					AssetType:   string(p.AssetType),
-					Location:    string(p.Location),
-					Estate:      string(p.Estate),
-					Title:       string(p.Title),
-					Environment: string(p.Environment),
-					Labels:      p.Labels,
-				})
-			}
-			if *output == "json" {
-				return writeJSON(a.Out, dtos)
-			}
-			w := tabwriter.NewWriter(a.Out, 2, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tTYPE\tLOCATION\tESTATE\tTITLE\tIDENTITY")
-			for _, d := range dtos {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\n",
-					d.Name, d.AssetType, d.Location, d.Estate, d.Title, d.Identity)
-			}
-			return w.Flush()
-		},
-	}
 }
 
 type scopeDTO struct {

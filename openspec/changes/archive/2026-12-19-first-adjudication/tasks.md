@@ -53,17 +53,17 @@ times must therefore use microsecond-or-coarser instants (the fixture's
   `core/handle_test.go` and `core/service_first_adjudication_test.go`.
 - **Depends on:** nothing.
 
-- [ ] 1.1 Add `FindingID.Handle() string`: the lowercase hex SHA-256 of the
+- [x] 1.1 Add `FindingID.Handle() string`: the lowercase hex SHA-256 of the
       subject's canonical form, the fact's canonical form, and the drift type,
       joined by `\x1f` (design D3). Verify with tests for the findings
       scenarios "Handle survives changed evidence" and "Distinct identities
       have distinct handles". For the first, run reconcile, then a survey
       that changes the evidence, then reconcile again, with the fake surveyor
       and the memory store.
-- [ ] 1.2 Add `Fact *FactRef` to `FindingFilter` and apply it in
+- [x] 1.2 Add `Fact *FactRef` to `FindingFilter` and apply it in
       `Service.Findings` (D6). Verify with a test for the findings scenario
       "Filter by fact", plus a check that a nil `Fact` filters nothing.
-- [ ] 1.3 Add `ErrWaiverWithoutReason` and reject `OutcomeWaive` when the
+- [x] 1.3 Add `ErrWaiverWithoutReason` and reject `OutcomeWaive` when the
       trimmed reason is empty. Do this before reconciling, next to the expiry
       check (D7). Verify with tests for the adjudication scenarios "Waiver
       without a reason rejected" (log unchanged, finding still open) and
@@ -82,7 +82,7 @@ times must therefore use microsecond-or-coarser instants (the fixture's
   - The new test files `cli/refs_test.go` and `cli/parcels_test.go`
 - **Depends on:** group 1, because `Handle()` is used by `refs.go`.
 
-- [ ] 2.1 Split `cli/cli.go` by noun (D11), changing no behavior.
+- [x] 2.1 Split `cli/cli.go` by noun (D11), changing no behavior.
       - Move `parcels list` and `parcelDTO` into `parcels.go`, behind
         `a.parcelsCmd(output)`.
       - Create `estates.go` and `findings.go` holding only the
@@ -92,7 +92,7 @@ times must therefore use microsecond-or-coarser instants (the fixture's
 
       Verify that `go test ./cli` passes with every existing golden file
       byte-identical.
-- [ ] 2.2 Switch the fixture in `cli_test.go`:
+- [x] 2.2 Switch the fixture in `cli_test.go`:
       - Use `memory.NewDecisionLog()` and
         `core.WithClock(func() time.Time { return day(1) })`.
       - Expose the `*core.Service` and the log.
@@ -106,14 +106,14 @@ times must therefore use microsecond-or-coarser instants (the fixture's
 
       Verify that all existing CLI tests pass unchanged against the new
       fixture.
-- [ ] 2.3 Add the subject and decision DTOs to `render.go`, following the D9
+- [x] 2.3 Add the subject and decision DTOs to `render.go`, following the D9
       table (`?` fields omitted when empty, `kind`/`seq`/`decidedAt`/`subject`
       always present). Add the decision echo: the one-line text form from D10,
       and the decision object for `-o json`. Verify with a unit test in
       `refs_test.go` or a new `render_test.go`. Feed it a classify decision and
       an adjudicate decision, and check that the JSON parses with the expected
       keys and that the text line matches D10.
-- [ ] 2.4 Implement `resolveParcel` and `resolveFinding` in `refs.go` (D2, D5):
+- [x] 2.4 Implement `resolveParcel` and `resolveFinding` in `refs.go` (D2, D5):
       - full identity or whole-segment suffix for parcels;
       - a handle prefix of at least 4 characters for findings, matched
         against all findings including resolved ones;
@@ -133,7 +133,7 @@ times must therefore use microsecond-or-coarser instants (the fixture's
   `cli/testdata/parcels_*.golden`.
 - **Depends on:** group 2.
 
-- [ ] 3.1 `parcels list` gets:
+- [x] 3.1 `parcels list` gets:
       - an ENVIRONMENT column, rendered `-` when unset (D10);
       - an `--estate` filter that checks the estate through `svc.Estate`
         first, so an undeclared name is rejected.
@@ -143,7 +143,7 @@ times must therefore use microsecond-or-coarser instants (the fixture's
       survey", "Listing reflects classification" (state seeded through core),
       "Listing the commons", and "Filtering by an undeclared estate is
       rejected".
-- [ ] 3.2 Add `parcels assign <parcel> <estate>`, which resolves the parcel and
+- [x] 3.2 Add `parcels assign <parcel> <estate>`, which resolves the parcel and
       calls `AssignParcel`, then echoes the decision. Verify with tests for:
       - "Echo after assignment", with a golden file
         `parcels_assign.golden` and the JSON form;
@@ -153,7 +153,7 @@ times must therefore use microsecond-or-coarser instants (the fixture's
       - "Unknown parcel leaves no trace";
       - "Assignment clears the assignment finding", asserted through
         `svc.Findings` rather than `findings list`.
-- [ ] 3.3 Add `parcels set-environment <parcel> <env>` and
+- [x] 3.3 Add `parcels set-environment <parcel> <env>` and
       `parcels set-title <parcel> <title>` through `SetEnvironment` and
       `SetTitle` with `ParcelSubject`. Verify with tests for "Setting a
       parcel's title and environment" and for an invalid title being rejected
@@ -165,14 +165,14 @@ times must therefore use microsecond-or-coarser instants (the fixture's
   `cli/testdata/estates_*.golden`.
 - **Depends on:** group 2.
 
-- [ ] 4.1 Add `estates list`, with the text table and the JSON estate object
+- [x] 4.1 Add `estates list`, with the text table and the JSON estate object
       from D9 and D10. Verify with tests for "Only the commons before any
       declaration" and "Declared estates carry spec and status", with golden
       file `estates_list.golden` and a JSON round-trip.
-- [ ] 4.2 Add `estates show <estate>`, which lists spec, status and member
+- [x] 4.2 Add `estates show <estate>`, which lists spec, status and member
       identities. Verify with tests for "Showing an estate" (golden file
       `estates_show.golden`) and "Showing an undeclared estate is rejected".
-- [ ] 4.3 Add `estates declare`, `estates set-environment` and
+- [x] 4.3 Add `estates declare`, `estates set-environment` and
       `estates set-title` through `DeclareEstate`, `SetEnvironment` and
       `SetTitle` with `EstateSubject`, each echoing the decision. Verify with
       tests for:
@@ -188,7 +188,7 @@ times must therefore use microsecond-or-coarser instants (the fixture's
   `cli/testdata/findings_*.golden`.
 - **Depends on:** group 2.
 
-- [ ] 5.1 Add `findings list`, with the text table and the JSON finding object
+- [x] 5.1 Add `findings list`, with the text table and the JSON finding object
       from D9 and D10 (`decision` set to `null` when there is none). Verify
       with tests for:
       - "First reconciliation from the command line" (golden file
@@ -197,19 +197,19 @@ times must therefore use microsecond-or-coarser instants (the fixture's
         seeded through core;
       - "JSON carries full identifiers": a 64-character handle and
         fingerprint, and a structured subject.
-- [ ] 5.2 Add the filters `--estate`, `--parcel`, `--rule`, `--drift`,
+- [x] 5.2 Add the filters `--estate`, `--parcel`, `--rule`, `--drift`,
       `--state` and `--all`. They map to `FindingFilter`. The estate is
       checked through `svc.Estate`, the parcel resolved with `resolveParcel`,
       and drift and state validated against the core constants. Verify with
       tests for "Filter by rule", "Filter by estate", "Filter by parcel, drift
       type, and state", "Include resolved findings", and "Invalid filter value
       rejected".
-- [ ] 5.3 Add `findings show <finding>`, which prints the full fingerprint,
+- [x] 5.3 Add `findings show <finding>`, which prints the full fingerprint,
       the claims, the evidence tuples and the effective decision. Verify with
       tests for "Showing a conformance finding" (golden file
       `findings_show.golden`) and "Showing an adjudicated finding" (waiver
       seeded through core with a reason and an expiry).
-- [ ] 5.4 Add `findings adjudicate <finding> <outcome> --fingerprint FP
+- [x] 5.4 Add `findings adjudicate <finding> <outcome> --fingerprint FP
       [--reason R] [--expires T]`. Validate the outcome and parse `--expires`
       as in D8. Resolve the finding, check the fingerprint prefix (at least 8
       characters), then pass the full current fingerprint, or the supplied
@@ -238,13 +238,13 @@ times must therefore use microsecond-or-coarser instants (the fixture's
   edits land after that change and must merge with its text. Extend its
   wording; do not rewrite it.
 
-- [ ] 6.1 Add a "worth mentioning" item to REVIEW.md: renaming or removing a
+- [x] 6.1 Add a "worth mentioning" item to REVIEW.md: renaming or removing a
       CLI JSON field, or changing its type, breaks the future MCP projection
       (S2.25, G6.2), and adding a field does not. Also add: CLI write commands
       must go through a single core command, and the CLI must never fill in a
       fingerprint the owner did not supply. Verify by rereading REVIEW.md
       against design D4 and D9.
-- [ ] 6.2 Update the README "Status" section. Describe `first-adjudication` as
+- [x] 6.2 Update the README "Status" section. Describe `first-adjudication` as
       bringing CLI queries (estates, findings) and classification and
       adjudication commands, depending on `postgres-decision-log` for
       persistence. List the new commands in any command list README carries.
@@ -254,7 +254,7 @@ times must therefore use microsecond-or-coarser instants (the fixture's
 
 - **Touches:** the new test file `cli/workflow_test.go`.
 
-- [ ] 7.1 Add an end-to-end test of the hand-assignment workflow over the
+- [x] 7.1 Add an end-to-end test of the hand-assignment workflow over the
       memory store and the fake surveyor:
       1. `sync`.
       2. `findings list` shows two open conformance findings per parcel.
@@ -269,11 +269,11 @@ times must therefore use microsecond-or-coarser instants (the fixture's
       Verify that the test passes and traces to "Assignment clears the
       assignment finding", "Declaring and classifying an estate" and "Listing
       reflects classification".
-- [ ] 7.2 Add a test that runs every classification and adjudication command
+- [x] 7.2 Add a test that runs every classification and adjudication command
       with a `Surveyors` factory that fails if it is invoked. Verify that the
       test covers "Commands never survey" and that the factory is never
       called.
-- [ ] 7.3 Run `make verify` (exit 0) and `openspec validate --all --strict`
+- [x] 7.3 Run `make verify` (exit 0) and `openspec validate --all --strict`
       (pass), and paste both outputs in the pull request.
 
 ## Workflow follow-up

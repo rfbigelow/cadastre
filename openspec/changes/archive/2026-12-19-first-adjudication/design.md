@@ -318,6 +318,12 @@ Confirmed by the owner on 2026-12-19:
 - Minimum prefixes: 4 characters for a finding handle, 8 for a fingerprint.
 - `parcels list` gains an ENVIRONMENT column, shown as `-` when unset.
 - Waivers whose expiry is already past stay accepted and reopen at once.
+- The accept-reality echo shows what core recorded, a `classify` decision,
+  with the finding as context: `decision 5 recorded: classify vm
+  membership=billing (accept-reality on 17ea8049)`. This refines D10's
+  adjudication echo layout for this one outcome, so the echo names the kind,
+  subject, fact and value as the echo requirement asks (decided 2026-12-19,
+  after verification).
 
 ## Open Questions
 

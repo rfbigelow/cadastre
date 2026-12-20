@@ -1,7 +1,10 @@
 package core
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"sort"
+	"strings"
 	"time"
 )
 
@@ -35,6 +38,16 @@ func (id FindingID) Less(o FindingID) bool {
 
 func (id FindingID) String() string {
 	return id.Subject.String() + " " + id.Fact.String() + " " + string(id.Drift)
+}
+
+// Handle is the finding's stable name: the lowercase hex SHA-256 of the
+// identity's canonical parts (subject, fact, drift type) joined by the unit
+// separator, which cannot occur in names. It depends on identity alone, so it
+// survives changes of evidence, fingerprint, and state (S2.9).
+func (id FindingID) Handle() string {
+	sum := sha256.Sum256([]byte(strings.Join(
+		[]string{id.Subject.String(), id.Fact.String(), string(id.Drift)}, "\x1f")))
+	return hex.EncodeToString(sum[:])
 }
 
 // Fingerprint is the digest of the normalized evidence a finding was raised

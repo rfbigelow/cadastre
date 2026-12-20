@@ -8,9 +8,11 @@
 **Users:** Owner-operator (G7.2); also scripts/automation and (in future) an MCP
 server reusing the same shape.
 **Key characteristics:** One-shot and stateless; text output for humans and JSON
-output for scripting; query subcommands (estates, parcels, findings, score,
-freshness) and command subcommands (adjudicate, classify, sync, rebuild); reads
-and writes only through the core API (S2.14). Reference projection of the core.
+output for scripting; query families (estates, parcels, findings, score,
+freshness) and command families (adjudicate, classify, sync, rebuild), with
+subcommands grouped under the noun they act on (e.g. `findings adjudicate`,
+`parcels assign`); reads and writes only through the core API (S2.14).
+Reference projection of the core.
 
 ### S3.2: Interactive terminal UI (TUI)
 

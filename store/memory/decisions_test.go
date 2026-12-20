@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/rfbigelow/cadastre/core"
+	"github.com/rfbigelow/cadastre/store/decisionlogtest"
 	"github.com/rfbigelow/cadastre/store/memory"
 )
 
@@ -60,4 +61,10 @@ func TestNoDecisionsRejectsAppends(t *testing.T) {
 	if err != nil || len(all) != 0 {
 		t.Errorf("NoDecisions must be empty; got %v, %v", all, err)
 	}
+}
+
+// The in-memory log satisfies the shared decision-log contract (design D7;
+// decision-log spec scenarios).
+func TestDecisionLogConformance(t *testing.T) {
+	decisionlogtest.Run(t, func(*testing.T) core.DecisionLog { return memory.NewDecisionLog() })
 }

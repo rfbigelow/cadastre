@@ -25,9 +25,10 @@ a real estate: CAI survey → change-log persistence → CLI (`sync`,
 only, the domain model (estates, the register with provenance, decisions),
 the pure reconciliation engine, the three starter conformance rules, atomic
 findings with evidence fingerprints, and adjudication, proven end to end
-with the fake surveyor and in-memory stores. Decisions are not persisted
-yet, so the binary still shows every parcel in the **commons** with title
-*orphan*. Next up: the Postgres decision log and CLI adjudication.
+with the fake surveyor and in-memory stores. Decisions now persist in
+Postgres, append-only and guarded in the database. The CLI commands that
+write them come with `first-adjudication`, so until then the binary still
+shows every parcel in the **commons** with title *orphan*.
 
 ## How it works
 

@@ -37,9 +37,8 @@ func main() {
 			if err != nil {
 				return nil, err
 			}
-			// No decision log is persisted yet (design D9): NoDecisions keeps
-			// the binary read-only over decisions until the Postgres log lands.
-			return core.NewService(st, core.NoDecisions{}, rules.Starter(), core.StarterSuppliers(core.SourceCAI)), nil
+			// Decisions persist in the same Postgres database as observations.
+			return core.NewService(st, st.DecisionLog(), rules.Starter(), core.StarterSuppliers(core.SourceCAI)), nil
 		},
 		Surveyors: func(ctx context.Context) ([]core.Surveyor, error) {
 			sc := scopes

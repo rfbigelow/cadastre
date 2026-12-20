@@ -21,7 +21,7 @@ Touches: `store/decisionlogtest/decisionlogtest.go` (new),
 `store/memory/decisions.go`, `store/memory/decisions_test.go`. Depends on:
 nothing. Disjoint from every file group 2 touches.
 
-- [ ] 1.1 Create package `store/decisionlogtest` (non-`_test`, imports only
+- [x] 1.1 Create package `store/decisionlogtest` (non-`_test`, imports only
       `core`, `context`, `testing`, `time`) exporting `Run(t *testing.T,
       fresh func(t *testing.T) core.DecisionLog)`, per design D7. Each subtest
       gets a fresh, empty log and is named after the `decision-log` spec
@@ -39,7 +39,7 @@ nothing. Disjoint from every file group 2 touches.
       returned, and assert that sequences are strictly increasing, not
       contiguous (design D2). Verify with `go vet ./store/decisionlogtest`
       and `go build ./...`
-- [ ] 1.2 Normalize `DecidedAt` and a non-zero `Expiry` to
+- [x] 1.2 Normalize `DecidedAt` and a non-zero `Expiry` to
       `UTC().Truncate(time.Microsecond)` in `memory.DecisionLog.Append`,
       returning the normalized decision (design D4). Add
       `TestDecisionLogConformance` to `store/memory/decisions_test.go`,
@@ -55,7 +55,7 @@ Touches: `store/postgres/migrations/0002_decisions.sql` (new),
 `store/postgres/decisions.go` (new), `store/postgres/decisions_test.go`
 (new). Depends on: nothing. Disjoint from every file group 1 touches.
 
-- [ ] 2.1 Write `0002_decisions.sql`: the `decisions` table exactly as design
+- [x] 2.1 Write `0002_decisions.sql`: the `decisions` table exactly as design
       D3 specifies (identity `seq`, discriminator columns, CHECKs only on
       `kind`, `subject_kind`, `fact_kind`, and the `fact_kind`/`fact`
       consistency check, nullable `expiry`), and the append-only guard from
@@ -68,7 +68,7 @@ Touches: `store/postgres/migrations/0002_decisions.sql` (new),
       database until the migration file is final. `Migrate` records
       `0002_decisions.sql` as applied there and silently skips any later
       edit to it
-- [ ] 2.2 Implement `postgres.DecisionLog` and `(*Store).DecisionLog()` in
+- [x] 2.2 Implement `postgres.DecisionLog` and `(*Store).DecisionLog()` in
       `store/postgres/decisions.go` per design D6. `Append` normalizes times
       (D4), encodes `Subject` and `FactRef` with their discriminators and a
       zero `Expiry` as NULL (D3), and runs one `insert ... returning seq`.
@@ -77,7 +77,7 @@ Touches: `store/postgres/migrations/0002_decisions.sql` (new),
       the compile-time assertion `var _ core.DecisionLog =
       (*DecisionLog)(nil)`. There are no other exported methods. Verify with
       `go build ./...` and `go vet ./store/postgres`
-- [ ] 2.3 Add `store/postgres/decisions_test.go` with a `freshDSN(t)` helper
+- [x] 2.3 Add `store/postgres/decisions_test.go` with a `freshDSN(t)` helper
       built on the existing `adminDatabase` (it creates a database and
       returns its DSN; `store_test.go` is not edited), plus the
       Postgres-only scenario tests from design D7, each named after its
@@ -103,7 +103,7 @@ Touches: `store/postgres/migrations/0002_decisions.sql` (new),
 Touches: `store/postgres/decisions_conformance_test.go` (new). Depends on:
 groups 1 and 2.
 
-- [ ] 3.1 Add `TestDecisionLogConformance` to
+- [x] 3.1 Add `TestDecisionLogConformance` to
       `store/postgres/decisions_conformance_test.go`, calling
       `decisionlogtest.Run` with a `fresh` function that opens
       `freshStore(t).DecisionLog()`. Verify that `go test ./store/postgres -run
@@ -115,7 +115,7 @@ groups 1 and 2.
 Touches: `cmd/cadastre/main.go`, `core/ports.go` (comments only),
 `README.md`, `REVIEW.md`. Depends on: group 2.
 
-- [ ] 4.1 In `cmd/cadastre/main.go`, pass `st.DecisionLog()` to
+- [x] 4.1 In `cmd/cadastre/main.go`, pass `st.DecisionLog()` to
       `core.NewService` in place of `core.NoDecisions{}`, and replace the
       design-D9 comment (design D8). Verify that `go build -o cadastre
       ./cmd/cadastre` succeeds, that `go test ./cli` passes with no golden
@@ -124,12 +124,12 @@ Touches: `cmd/cadastre/main.go`, `core/ports.go` (comments only),
       check against the dev compose database: `cadastre parcels list --db
       <dev compose DSN>` prints the same output as before and `\d decisions`
       shows the table and both triggers
-- [ ] 4.2 Update doc comments in `core/ports.go`, without code changes:
+- [x] 4.2 Update doc comments in `core/ports.go`, without code changes:
       `DecisionLog` states the time-normalization contract (UTC, microsecond)
       and that sequences are strictly increasing but not necessarily
       contiguous. `NoDecisions` no longer says the composition root wires it.
       Verify that `go test ./core` passes, including `TestCoreImportsOnlyStdlib`
-- [ ] 4.3 Update README "Status": decisions now persist in Postgres
+- [x] 4.3 Update README "Status": decisions now persist in Postgres
       (append-only, guarded in the database), and the CLI commands that write
       them come with `first-adjudication`. Add to REVIEW.md's E6.3 blocker:
       "a migration that drops, disables, or bypasses the `decisions`
@@ -140,7 +140,7 @@ Touches: `cmd/cadastre/main.go`, `core/ports.go` (comments only),
 
 Touches: nothing new.
 
-- [ ] 5.1 With Docker running, run `make verify` and
+- [x] 5.1 With Docker running, run `make verify` and
       `openspec validate --all --strict`. Both must exit 0. Paste the
       `make verify` output, and confirm with `go test ./store/postgres -v -run
       Decision` that no decision test was skipped

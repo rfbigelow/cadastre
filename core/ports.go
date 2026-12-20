@@ -90,6 +90,11 @@ type Store interface {
 // the second ground-truth stream beside the observation change-log. It is
 // append-only by contract (E6.3): there is no update or delete. Append must
 // be atomic, so a failed append leaves no decision behind.
+//
+// Times are normalized to UTC at microsecond precision on Append, and the
+// returned decision carries the normalized values, so the decision Append
+// returns equals the one All later returns. Sequences are strictly
+// increasing but not necessarily contiguous: a failed append may consume one.
 type DecisionLog interface {
 	// Append records a decision, assigning its sequence, and returns it.
 	Append(ctx context.Context, d Decision) (Decision, error)
@@ -102,8 +107,8 @@ type DecisionLog interface {
 var ErrNoDecisionLog = errors.New("no decision log is configured; decisions cannot be recorded")
 
 // NoDecisions is an explicitly empty decision log: All is empty and Append
-// fails with ErrNoDecisionLog. The composition root wires it until decisions
-// are persisted (design D9).
+// fails with ErrNoDecisionLog. It is for tests and for compositions that want
+// no decision log.
 type NoDecisions struct{}
 
 func (NoDecisions) Append(context.Context, Decision) (Decision, error) {

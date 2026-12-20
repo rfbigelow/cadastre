@@ -12,7 +12,8 @@ Invariants (E6). Any change that breaks one is a blocker:
   credentials or scopes wider than read-only.
 - **E6.2 partition:** a parcel can end up in no estate, or in more than one.
 - **E6.3 append-only decisions:** decisions updated, deleted or pruned instead
-  of superseded.
+  of superseded; a migration that drops, disables, or bypasses the
+  `decisions` append-only triggers, or that updates or deletes decision rows.
 - **E6.4 rebuildable:** state that exists only in a projection (register,
   findings, scores) and could not be rebuilt by replaying observations and
   decisions; or reconciliation output that depends on the order a port

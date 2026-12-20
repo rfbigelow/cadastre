@@ -332,6 +332,12 @@ Each would be its own follow-up.
 - **Decision log and standing divergences in the CLI.** Core already has
   `Decisions()` and `StandingDivergences()`. Should the CLI add `decisions
   list` and `findings list --standing`?
+- **Free-text validation.** The Postgres decision log rejects NUL bytes and
+  invalid UTF-8 in text fields (reason, estate name, value), and the memory
+  log accepts them. Nothing is lost, because the append fails atomically.
+  But a reason that passes in-memory CLI tests could fail in production.
+  Should core reject such text with a domain error before appending?
+  (Found while verifying `postgres-decision-log`.)
 - **Freshness in query output.** Should `findings list` and `estates list`
   print a header with the last survey time, plus a warning when coverage was
   partial (E3.3)? `freshness` covers this today.

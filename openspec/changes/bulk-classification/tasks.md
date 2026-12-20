@@ -239,7 +239,7 @@ the check it names.
 - [x] 6.1 Run `openspec validate bulk-classification --strict` and `make
       verify` with Docker running, so the Postgres tests run rather than
       skip. Paste both outputs into the PR. Both must exit 0.
-- [ ] 6.2 Owner-run acceptance, not automated: it needs a database already
+- [x] 6.2 Owner-run acceptance, not automated: it needs a database already
       synced from the real estate, and it never runs `sync` itself. Use a
       binary built from the branch against the dev Postgres
       (`docker compose up -d`).

@@ -75,6 +75,13 @@ new survey observes a label suggesting a different estate.
 3. The determination is recorded as adjudicated (S2.2) and defended on future
    surveys (E6.6).
 
+**Alternate flows:**
+
+- **Many parcels at once:** the owner selects commons parcels by filter (for
+  example, every parcel of one asset type) and/or names them, and classifies
+  the selection in one command (S2.24). Each selected parcel gets its own
+  adjudicated record; if any part is rejected, nothing is recorded.
+
 **Error cases:**
 
 - **Assigning to a non-existent estate:** rejected; the owner must declare the

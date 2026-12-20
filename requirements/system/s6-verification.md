@@ -84,6 +84,16 @@ one bundled finding.
 the same decisions and projections; adding the TUI required no change to core.
 **Pass condition:** CLI and TUI are observably thin over the same core API.
 
+### S6.11: Multi-parcel classification is all or nothing
+
+**Verifies:** S2.24; E6.2, E6.3
+**Method:** Test — classify a selection of parcels in which one member fails
+validation, and separately make the decision log fail partway through
+recording; then classify a valid selection.
+**Pass condition:** A failed classification leaves the decision log and the
+register exactly as before; a valid one records one decision per selected
+parcel, and every parcel remains in exactly one estate.
+
 ## Non-Functional Verification
 
 - **Determinism (performance-adjacent):** repeated reconciliation over the same

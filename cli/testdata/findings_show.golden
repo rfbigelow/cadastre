@@ -1,0 +1,10 @@
+handle: 4482a216fd07a72e366115c212ba43c0934e3738c9fed8b0fd6ad5020b0aeac0
+subject: parcel://compute.googleapis.com/projects/p/instances/vm
+fact: parcel-assigned
+drift: conformance
+state: open
+register: assigned to a declared estate
+observed: commons
+fingerprint: 1e5abe1ea2ac5d8c8b6ffa7b9414c4068500cdc512baf1ef9e93e0bfe5e57f49
+evidence:
+  parcel://compute.googleapis.com/projects/p/instances/vm register/membership present commons

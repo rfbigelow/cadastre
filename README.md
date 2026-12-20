@@ -26,9 +26,14 @@ only, the domain model (estates, the register with provenance, decisions),
 the pure reconciliation engine, the three starter conformance rules, atomic
 findings with evidence fingerprints, and adjudication, proven end to end
 with the fake surveyor and in-memory stores. Decisions now persist in
-Postgres, append-only and guarded in the database. The CLI commands that
-write them come with `first-adjudication`, so until then the binary still
-shows every parcel in the **commons** with title *orphan*.
+Postgres, append-only and guarded in the database. The `first-adjudication`
+slice adds the CLI queries (`estates list|show`,
+`findings list|show`, and `parcels list` with an environment column and an
+`--estate` filter) and the classification and adjudication commands
+(`estates declare|set-environment|set-title`,
+`parcels assign|set-environment|set-title`, `findings adjudicate`). It builds
+on `postgres-decision-log` for persistence: those commands record decisions in
+the Postgres decision log, and they never survey.
 
 ## How it works
 
@@ -84,6 +89,12 @@ go build -o cadastre ./cmd/cadastre
 ./cadastre sync --scope projects/YOUR_PROJECT
 ./cadastre parcels list
 ./cadastre freshness
+
+# 4. Classify and adjudicate (these record decisions; they never survey)
+./cadastre estates declare payments
+./cadastre parcels assign vm payments
+./cadastre findings list
+./cadastre findings adjudicate <handle> accept-model --fingerprint <fingerprint>
 ```
 
 `--scope` is repeatable and accepts any CAI parent (`projects/x`,

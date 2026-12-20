@@ -509,12 +509,15 @@ scores, and freshness/coverage.
 ### S2.24: Adjudication commands
 
 **Description:** Commands to adjudicate a finding (accept-reality / accept-model /
-waive, with reason/expiry) and to classify a parcel (assign to estate, set title,
-set environment override).
+waive, with reason/expiry) and to classify parcels (assign to estate, set title,
+set environment override), singly or as a selection by filter and/or explicit
+parcels.
 **Trigger:** Owner invocation.
-**Inputs:** Finding/subject identifiers and outcome.
-**Outputs:** A decision recorded via core command API.
-**Rules:** Writes only through core commands (S2.14).
+**Inputs:** Finding/subject identifiers and outcome; for a selection, filters
+and/or parcel identifiers.
+**Outputs:** One or more decisions recorded via core command API.
+**Rules:** Writes only through core commands (S2.14). A multi-parcel
+classification is recorded all or nothing.
 **Relates to:** G5.3, G5.4; S2.10.
 
 ### S2.25: Output formats

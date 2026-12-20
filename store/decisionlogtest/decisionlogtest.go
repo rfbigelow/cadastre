@@ -197,6 +197,100 @@ func Run(t *testing.T, fresh func(t *testing.T) core.DecisionLog) {
 		}
 	})
 
+	classify := func(t *testing.T, name, value string) core.Decision {
+		t.Helper()
+		id, err := core.NewParcelIdentity("//compute.googleapis.com/projects/p/global/routes/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return core.Decision{Kind: core.DecideClassify, Subject: core.ParcelSubject(id),
+			Fact: core.RegisteredRef(core.FactMembership), Value: value, DecidedAt: at}
+	}
+	appendAllOK := func(t *testing.T, log core.DecisionLog, ds ...core.Decision) []core.Decision {
+		t.Helper()
+		got, err := log.AppendAll(ctx, ds)
+		if err != nil {
+			t.Fatalf("append all: %v", err)
+		}
+		return got
+	}
+
+	t.Run("Batch sequences follow batch order", func(t *testing.T) {
+		log := fresh(t)
+		decl := appendOK(t, log, core.Decision{Kind: core.DecideDeclareEstate, Subject: core.EstateSubject("payments"), DecidedAt: at})
+		batch := appendAllOK(t, log, classify(t, "a", "payments"), classify(t, "b", "payments"), classify(t, "c", "payments"))
+		if len(batch) != 3 {
+			t.Fatalf("returned %d decisions; want 3", len(batch))
+		}
+		if batch[0].Seq <= decl.Seq {
+			t.Errorf("batch seq %d not greater than declaration seq %d", batch[0].Seq, decl.Seq)
+		}
+		increasing(t, batch)
+		got := all(t, log)
+		want := append([]core.Decision{decl}, batch...)
+		if len(got) != len(want) {
+			t.Fatalf("read %d decisions; want %d", len(got), len(want))
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("decision %d read back as %+v; want %+v", i, got[i], want[i])
+			}
+		}
+	})
+
+	t.Run("Batch times are normalized", func(t *testing.T) {
+		log := fresh(t)
+		zone := time.FixedZone("UTC+5", 5*3600)
+		decided := time.Date(2026, 8, 1, 17, 0, 0, 123456789, zone)
+		a, b := classify(t, "a", "commons"), classify(t, "b", "commons")
+		a.DecidedAt, b.DecidedAt = decided, decided
+		batch := appendAllOK(t, log, a, b)
+		read := all(t, log)
+		want := time.Date(2026, 8, 1, 12, 0, 0, 123456000, time.UTC)
+		for i, d := range append(append([]core.Decision{}, batch...), read...) {
+			if d.DecidedAt != want || d.DecidedAt.Location() != time.UTC {
+				t.Errorf("decision %d DecidedAt = %v; want %v", i, d.DecidedAt, want)
+			}
+		}
+		for i := range batch {
+			if batch[i] != read[i] {
+				t.Errorf("decision %d read back as %+v; append returned %+v", i, read[i], batch[i])
+			}
+		}
+	})
+
+	t.Run("Batch and single appends interleave", func(t *testing.T) {
+		log := fresh(t)
+		first := appendOK(t, log, classify(t, "a", "commons"))
+		batch := appendAllOK(t, log, classify(t, "b", "commons"), classify(t, "c", "commons"))
+		last := appendOK(t, log, classify(t, "d", "commons"))
+		want := append(append([]core.Decision{first}, batch...), last)
+		got := all(t, log)
+		if len(got) != 4 {
+			t.Fatalf("read %d decisions; want 4", len(got))
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Errorf("decision %d read back as %+v; want %+v", i, got[i], want[i])
+			}
+		}
+		increasing(t, got)
+	})
+
+	t.Run("Empty batch changes nothing", func(t *testing.T) {
+		log := fresh(t)
+		appendOK(t, log, classify(t, "a", "commons"))
+		before := all(t, log)
+		got, err := log.AppendAll(ctx, nil)
+		if err != nil || len(got) != 0 {
+			t.Fatalf("empty batch = %v, %v; want no decisions and no error", got, err)
+		}
+		after := all(t, log)
+		if len(after) != len(before) || after[0] != before[0] {
+			t.Errorf("log changed: before %v, after %v", before, after)
+		}
+	})
+
 	// Not a spec scenario: the port returns a copy.
 	t.Run("Mutating the slice All returns does not change the log", func(t *testing.T) {
 		log := fresh(t)

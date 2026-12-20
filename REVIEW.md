@@ -13,7 +13,11 @@ Invariants (E6). Any change that breaks one is a blocker:
 - **E6.2 partition:** a parcel can end up in no estate, or in more than one.
 - **E6.3 append-only decisions:** decisions updated, deleted or pruned instead
   of superseded; a migration that drops, disables, or bypasses the
-  `decisions` append-only triggers, or that updates or deletes decision rows.
+  `decisions` append-only triggers, or that updates or deletes decision rows;
+  a multi-decision core command that appends through more than one
+  `Append`/`AppendAll` call, or an `AppendAll` implementation that is not a
+  single transaction, because a rejected batch must leave no trace
+  (bulk-classification D4, D8).
 - **E6.4 rebuildable:** state that exists only in a projection (register,
   findings, scores) and could not be rebuilt by replaying observations and
   decisions; or reconciliation output that depends on the order a port
@@ -59,6 +63,9 @@ Specs and changes (`openspec/`):
 - A CLI write command that calls more than one core command, or that fills in
   a fingerprint the owner did not supply (decisions are bound to the evidence
   the owner saw, S2.11).
+- A bulk CLI command whose `--dry-run` does not go through the core plan
+  query (`PlanParcelBatch`), or a selection whose zero filter selects every
+  parcel instead of nothing (bulk-classification D3, D4).
 - CLI golden files under `cli/testdata/` that changed without a matching
   change in behavior.
 - README "Status", CLAUDE.md or specs that no longer match the code.

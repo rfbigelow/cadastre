@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/rfbigelow/cadastre/core"
@@ -27,50 +28,108 @@ const (
 	factRule       = "rule"
 )
 
-// Append inserts the decision in one statement, so a failure leaves nothing
-// behind and the sequence is assigned atomically with the insert.
-func (l *DecisionLog) Append(ctx context.Context, d core.Decision) (core.Decision, error) {
+const insertDecision = `
+	insert into decisions (decided_at, kind, subject_kind, subject, fact_kind, fact,
+	                       value, drift, fingerprint, outcome, reason, expiry)
+	values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+	returning seq`
+
+// encoded is a decision normalized and flattened to its columns.
+type encoded struct {
+	d                    core.Decision
+	subjectKind, subject string
+	factKind             *string
+	fact                 string
+	expiry               *time.Time
+}
+
+func encode(d core.Decision) (encoded, error) {
 	d.DecidedAt = d.DecidedAt.UTC().Truncate(time.Microsecond)
-	var expiry *time.Time
+	e := encoded{}
 	if d.Expiry.IsZero() {
 		d.Expiry = time.Time{} // stored as NULL, read back as the plain zero time
 	} else {
 		d.Expiry = d.Expiry.UTC().Truncate(time.Microsecond)
-		expiry = &d.Expiry
+		x := d.Expiry
+		e.expiry = &x
 	}
 
-	var subjectKind, subject string
 	switch {
 	case d.Subject.IsParcel():
-		subjectKind, subject = subjectParcel, d.Subject.Parcel().String()
+		e.subjectKind, e.subject = subjectParcel, d.Subject.Parcel().String()
 	case d.Subject.IsEstate():
-		subjectKind, subject = subjectEstate, string(d.Subject.Estate())
+		e.subjectKind, e.subject = subjectEstate, string(d.Subject.Estate())
 	default:
-		return core.Decision{}, fmt.Errorf("postgres: appending decision: subject is neither parcel nor estate")
+		return encoded{}, fmt.Errorf("postgres: appending decision: subject is neither parcel nor estate")
 	}
 
-	var factKind *string
-	var fact string
 	if rf, ok := d.Fact.Registered(); ok {
 		k := factRegistered
-		factKind, fact = &k, string(rf)
+		e.factKind, e.fact = &k, string(rf)
 	} else if name, ok := d.Fact.Rule(); ok {
 		k := factRule
-		factKind, fact = &k, name
+		e.factKind, e.fact = &k, name
 	}
+	e.d = d
+	return e, nil
+}
 
-	err := l.pool.QueryRow(ctx, `
-		insert into decisions (decided_at, kind, subject_kind, subject, fact_kind, fact,
-		                       value, drift, fingerprint, outcome, reason, expiry)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-		returning seq`,
-		d.DecidedAt, string(d.Kind), subjectKind, subject, factKind, fact,
-		d.Value, string(d.Drift), string(d.Fingerprint), string(d.Outcome), d.Reason, expiry,
+type queryRower interface {
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+func (e *encoded) insert(ctx context.Context, q queryRower) (core.Decision, error) {
+	d := e.d
+	err := q.QueryRow(ctx, insertDecision,
+		d.DecidedAt, string(d.Kind), e.subjectKind, e.subject, e.factKind, e.fact,
+		d.Value, string(d.Drift), string(d.Fingerprint), string(d.Outcome), d.Reason, e.expiry,
 	).Scan(&d.Seq)
 	if err != nil {
 		return core.Decision{}, fmt.Errorf("postgres: appending decision: %w", err)
 	}
 	return d, nil
+}
+
+// Append inserts the decision in one statement, so a failure leaves nothing
+// behind and the sequence is assigned atomically with the insert.
+func (l *DecisionLog) Append(ctx context.Context, d core.Decision) (core.Decision, error) {
+	e, err := encode(d)
+	if err != nil {
+		return core.Decision{}, err
+	}
+	return e.insert(ctx, l.pool)
+}
+
+// AppendAll inserts the batch row by row, in slice order, inside one
+// transaction: any failure rolls back and leaves none of it (design D8).
+// Sequences a rolled-back batch consumed leave gaps, which the port allows.
+func (l *DecisionLog) AppendAll(ctx context.Context, ds []core.Decision) ([]core.Decision, error) {
+	if len(ds) == 0 {
+		return nil, nil
+	}
+	rows := make([]encoded, len(ds))
+	for i, d := range ds {
+		e, err := encode(d)
+		if err != nil {
+			return nil, err
+		}
+		rows[i] = e
+	}
+	tx, err := l.pool.BeginTx(ctx, pgx.TxOptions{})
+	if err != nil {
+		return nil, fmt.Errorf("postgres: appending decisions: %w", err)
+	}
+	defer func() { _ = tx.Rollback(ctx) }() // a no-op once committed
+	out := make([]core.Decision, len(rows))
+	for i := range rows {
+		if out[i], err = rows[i].insert(ctx, tx); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, fmt.Errorf("postgres: appending decisions: %w", err)
+	}
+	return out, nil
 }
 
 // All returns every decision in sequence order.

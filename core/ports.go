@@ -99,6 +99,12 @@ type DecisionLog interface {
 	// Append records a decision, assigning its sequence, and returns it.
 	Append(ctx context.Context, d Decision) (Decision, error)
 
+	// AppendAll records decisions atomically, in slice order: every decision is
+	// logged with strictly increasing sequences, or none is. It normalizes and
+	// returns the decisions exactly as Append does. An empty slice succeeds and
+	// changes nothing.
+	AppendAll(ctx context.Context, ds []Decision) ([]Decision, error)
+
 	// All returns every decision in sequence order.
 	All(ctx context.Context) ([]Decision, error)
 }
@@ -113,6 +119,14 @@ type NoDecisions struct{}
 
 func (NoDecisions) Append(context.Context, Decision) (Decision, error) {
 	return Decision{}, ErrNoDecisionLog
+}
+
+// AppendAll accepts an empty batch and rejects any other.
+func (NoDecisions) AppendAll(_ context.Context, ds []Decision) ([]Decision, error) {
+	if len(ds) == 0 {
+		return nil, nil
+	}
+	return nil, ErrNoDecisionLog
 }
 
 func (NoDecisions) All(context.Context) ([]Decision, error) { return nil, nil }

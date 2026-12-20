@@ -10,6 +10,7 @@ import (
 
 	"github.com/rfbigelow/cadastre/cli"
 	"github.com/rfbigelow/cadastre/core"
+	"github.com/rfbigelow/cadastre/surveyor/fake"
 )
 
 func TestParcelsListText(t *testing.T) {
@@ -305,4 +306,18 @@ func TestParcelsSetTitleInvalidRejected(t *testing.T) {
 		t.Fatalf("want core's ErrInvalidTitle, got %v", err)
 	}
 	f.logUnchanged(t, before)
+}
+
+// cli spec "Listing by asset type and location".
+func TestParcelsListByAssetTypeAndLocation(t *testing.T) {
+	f := newFixture(t, &fake.Surveyor{Scopes: map[string]fake.ScopeContent{"projects/p": {Resources: []fake.Resource{
+		bulkResource(t, routeA, routeType, "global"),
+		bulkResource(t, routeB, routeType, "us-central1"),
+		bulkResource(t, subnetID, "compute.googleapis.com/Subnetwork", "global"),
+	}}}})
+	f.sync(t)
+	ps := listParcelsJSON(t, f, "--asset-type", routeType, "--location", "global")
+	if len(ps) != 1 || ps[0].Identity != routeA {
+		t.Errorf("want only the global route, got %+v", ps)
+	}
 }

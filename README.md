@@ -33,7 +33,12 @@ slice adds the CLI queries (`estates list|show`,
 (`estates declare|set-environment|set-title`,
 `parcels assign|set-environment|set-title`, `findings adjudicate`). It builds
 on `postgres-decision-log` for persistence: those commands record decisions in
-the Postgres decision log, and they never survey.
+the Postgres decision log, and they never survey. The `bulk-classification`
+slice adds `parcels bulk assign|set-environment|set-title`, which classify a
+selection of parcels (named, or matched by `--asset-type`, `--location` and
+`--estate`) in one all-or-nothing batch of ordinary decisions, with `--dry-run`
+to preview; `parcels list` gains the same `--asset-type` and `--location`
+filters.
 
 ## How it works
 

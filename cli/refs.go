@@ -39,12 +39,45 @@ func (e *AmbiguousError) Unwrap() error { return ErrAmbiguous }
 // of it made of whole path segments (cli spec "Parcels are named by identity
 // or unique suffix").
 func resolveParcel(ctx context.Context, svc *core.Service, ref string) (core.ParcelIdentity, error) {
-	if ref == "" {
-		return core.ParcelIdentity{}, fmt.Errorf("empty parcel reference: %w", ErrNoMatch)
-	}
 	parcels, err := svc.ListParcels(ctx)
 	if err != nil {
 		return core.ParcelIdentity{}, err
+	}
+	return matchParcel(parcels, ref)
+}
+
+// resolveParcels resolves several references against one listing, with the
+// rule resolveParcel applies to one. It fails on the first reference that
+// matches nothing or is ambiguous, in argument order, and returns each
+// parcel once, in argument order of first mention.
+func resolveParcels(ctx context.Context, svc *core.Service, refs []string) ([]core.ParcelIdentity, error) {
+	if len(refs) == 0 {
+		return nil, nil
+	}
+	parcels, err := svc.ListParcels(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []core.ParcelIdentity
+	seen := make(map[core.ParcelIdentity]bool)
+	for _, ref := range refs {
+		id, err := matchParcel(parcels, ref)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[id] {
+			seen[id] = true
+			out = append(out, id)
+		}
+	}
+	return out, nil
+}
+
+// matchParcel is the one per-reference rule: a full identity, else a unique
+// whole-segment suffix.
+func matchParcel(parcels []core.Parcel, ref string) (core.ParcelIdentity, error) {
+	if ref == "" {
+		return core.ParcelIdentity{}, fmt.Errorf("empty parcel reference: %w", ErrNoMatch)
 	}
 	var matches []core.ParcelIdentity
 	for _, p := range parcels {

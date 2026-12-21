@@ -103,9 +103,16 @@ func (svc *Service) RunSurvey(ctx context.Context, startedAt time.Time, surveyor
 // existence is asserted, each with the estate, title, and effective
 // environment the register resolves. No projection is stored.
 func (svc *Service) ListParcels(ctx context.Context) ([]Parcel, error) {
+	parcels, _, err := svc.parcelsAndRegister(ctx)
+	return parcels, err
+}
+
+// parcelsAndRegister reconciles once and returns the parcel list with the
+// register it was derived from.
+func (svc *Service) parcelsAndRegister(ctx context.Context) ([]Parcel, *Register, error) {
 	in, err := svc.input(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("listing parcels: %w", err)
+		return nil, nil, fmt.Errorf("listing parcels: %w", err)
 	}
 	reg := Reconcile(in).Register
 	bySubject := make(map[ParcelIdentity][]FactRow)
@@ -138,7 +145,41 @@ func (svc *Service) ListParcels(ctx context.Context) ([]Parcel, error) {
 		}
 		parcels = append(parcels, p)
 	}
-	return parcels, nil
+	return parcels, reg, nil
+}
+
+// Parcels returns the existing parcels matching the filter, in identity
+// order (parcels spec "Parcels can be selected by a filter"). A filter
+// estate is normalized and must be the commons or declared.
+func (svc *Service) Parcels(ctx context.Context, f ParcelFilter) ([]Parcel, error) {
+	all, reg, err := svc.parcelsAndRegister(ctx)
+	if err != nil {
+		return nil, err
+	}
+	f, err = normalizeFilter(reg, f)
+	if err != nil {
+		return nil, err
+	}
+	var out []Parcel
+	for _, p := range all {
+		if f.Matches(p) {
+			out = append(out, p)
+		}
+	}
+	return out, nil
+}
+
+// normalizeFilter normalizes the filter's estate and rejects one that is
+// neither the commons nor declared.
+func normalizeFilter(reg *Register, f ParcelFilter) (ParcelFilter, error) {
+	if f.Estate != nil {
+		e := NewEstateName(string(*f.Estate))
+		if e != Commons && !reg.Declared(e) {
+			return f, fmt.Errorf("filter by estate %q: %w", e, ErrEstateUndeclared)
+		}
+		f.Estate = &e
+	}
+	return f, nil
 }
 
 // Freshness reports how current the estate's picture is (S2.17, E3.3).
@@ -199,6 +240,8 @@ var (
 	ErrInvalidOutcome            = errors.New("outcome must be accept-reality, accept-model, or waive")
 	ErrExpiryWithoutWaiver       = errors.New("only a waiver may carry an expiry")
 	ErrWaiverWithoutReason       = errors.New("a waiver requires a reason")
+	ErrEmptySelection            = errors.New("selection matches no parcel")
+	ErrUnclassifiableFact        = errors.New("fact must be membership, environment, or title")
 )
 
 // input assembles the engine's input from the two ground-truth ports, the
@@ -285,7 +328,11 @@ func (svc *Service) DeclareEstate(ctx context.Context, name EstateName) (Decisio
 // or to the commons to remove it from its estate. The parcel must currently
 // exist.
 func (svc *Service) AssignParcel(ctx context.Context, p ParcelIdentity, estate EstateName) (Decision, error) {
-	estate = NewEstateName(string(estate))
+	value, err := classificationValue(FactMembership, string(estate))
+	if err != nil {
+		return Decision{}, err
+	}
+	estate = EstateName(value)
 	out, err := svc.reconcile(ctx)
 	if err != nil {
 		return Decision{}, err
@@ -305,29 +352,54 @@ func (svc *Service) AssignParcel(ctx context.Context, p ParcelIdentity, estate E
 // SetEnvironment records the environment of a declared estate, or a
 // parcel's override of its estate's environment (S2.1).
 func (svc *Service) SetEnvironment(ctx context.Context, s Subject, env Environment) (Decision, error) {
-	env = NewEnvironment(string(env))
-	if env.IsUnset() {
-		return Decision{}, ErrInvalidEnvironment
+	value, err := classificationValue(FactEnvironment, string(env))
+	if err != nil {
+		return Decision{}, err
 	}
 	if err := svc.checkClassifiable(ctx, s); err != nil {
 		return Decision{}, fmt.Errorf("set environment of %s: %w", s, err)
 	}
 	return svc.append(ctx, Decision{
-		Kind: DecideClassify, Subject: s, Fact: RegisteredRef(FactEnvironment), Value: env.Canonical(),
+		Kind: DecideClassify, Subject: s, Fact: RegisteredRef(FactEnvironment), Value: value,
 	})
 }
 
 // SetTitle records the title of a declared estate or a parcel (S2.1).
 func (svc *Service) SetTitle(ctx context.Context, s Subject, t Title) (Decision, error) {
-	if !t.Valid() {
-		return Decision{}, fmt.Errorf("set title %q: %w", t, ErrInvalidTitle)
+	value, err := classificationValue(FactTitle, string(t))
+	if err != nil {
+		return Decision{}, fmt.Errorf("set title %q: %w", t, err)
 	}
 	if err := svc.checkClassifiable(ctx, s); err != nil {
 		return Decision{}, fmt.Errorf("set title of %s: %w", s, err)
 	}
 	return svc.append(ctx, Decision{
-		Kind: DecideClassify, Subject: s, Fact: RegisteredRef(FactTitle), Value: t.Canonical(),
+		Kind: DecideClassify, Subject: s, Fact: RegisteredRef(FactTitle), Value: value,
 	})
+}
+
+// classificationValue normalizes and checks the value of a classification
+// fact without consulting the register: the checks the single-parcel commands
+// and the batch command share (design D5). A membership value is only
+// normalized; whether the estate is declared is a register check.
+func classificationValue(fact RegisteredFact, value string) (string, error) {
+	switch fact {
+	case FactMembership:
+		return NewEstateName(value).Canonical(), nil
+	case FactEnvironment:
+		env := NewEnvironment(value)
+		if env.IsUnset() {
+			return "", ErrInvalidEnvironment
+		}
+		return env.Canonical(), nil
+	case FactTitle:
+		t := Title(value)
+		if !t.Valid() {
+			return "", ErrInvalidTitle
+		}
+		return t.Canonical(), nil
+	}
+	return "", fmt.Errorf("%q: %w", fact, ErrUnclassifiableFact)
 }
 
 // checkClassifiable admits an existing parcel or a declared estate.
@@ -565,4 +637,133 @@ func (svc *Service) Decisions(ctx context.Context) ([]LoggedDecision, error) {
 		out[i] = LoggedDecision{Decision: d, Superseded: sup[d.Seq]}
 	}
 	return out, nil
+}
+
+// ParcelSelection names the parcels a batch classifies: the explicitly named
+// parcels together with every parcel the filter matches. A zero filter
+// contributes nothing; it never means every parcel (design D3).
+type ParcelSelection struct {
+	Parcels []ParcelIdentity
+	Filter  ParcelFilter
+}
+
+// ParcelBatch is one classification applied to a selection: a registered fact
+// (membership, environment or title) and one value (design D4).
+type ParcelBatch struct {
+	Selection ParcelSelection
+	Fact      RegisteredFact
+	Value     string
+}
+
+// BatchPlan is what a batch would do: every selected parcel, those it would
+// record, and those it would skip because the register already holds an
+// adjudicated record with the value. All are in identity order. Value is the
+// normalized value.
+type BatchPlan struct {
+	Matched []ParcelIdentity
+	Record  []ParcelIdentity
+	Skipped []ParcelIdentity
+	Fact    RegisteredFact
+	Value   string
+}
+
+// BatchResult is a plan carried out: the decisions as the log returned them,
+// in identity order.
+type BatchResult struct {
+	BatchPlan
+	Decisions []Decision
+}
+
+// planBatch validates the batch against one reconciliation and resolves its
+// selection, in the order of design D5.
+func (svc *Service) planBatch(ctx context.Context, b ParcelBatch) (BatchPlan, error) {
+	value, err := classificationValue(b.Fact, b.Value)
+	if err != nil {
+		return BatchPlan{}, err
+	}
+	parcels, reg, err := svc.parcelsAndRegister(ctx)
+	if err != nil {
+		return BatchPlan{}, err
+	}
+	if b.Fact == FactMembership {
+		if e := EstateName(value); e != Commons && !reg.Declared(e) {
+			return BatchPlan{}, fmt.Errorf("assign to %q: %w", e, ErrEstateUndeclared)
+		}
+	}
+	filter, err := normalizeFilter(reg, b.Selection.Filter)
+	if err != nil {
+		return BatchPlan{}, err
+	}
+	named := append([]ParcelIdentity(nil), b.Selection.Parcels...)
+	sort.Slice(named, func(i, j int) bool { return named[i].String() < named[j].String() })
+	for _, id := range named {
+		if !reg.Exists(id) {
+			return BatchPlan{}, fmt.Errorf("classify %s: %w", id, ErrUnknownParcel)
+		}
+	}
+
+	selected := make(map[ParcelIdentity]bool, len(named))
+	for _, id := range named {
+		selected[id] = true
+	}
+	if !filter.IsZero() {
+		for _, p := range parcels {
+			if filter.Matches(p) {
+				selected[p.Identity] = true
+			}
+		}
+	}
+
+	plan := BatchPlan{Fact: b.Fact, Value: value}
+	for _, p := range parcels { // identity order
+		if !selected[p.Identity] {
+			continue
+		}
+		plan.Matched = append(plan.Matched, p.Identity)
+		rec, ok := reg.Record(ParcelSubject(p.Identity), b.Fact)
+		if ok && rec.Provenance == ProvenanceAdjudicated && rec.Value == value {
+			plan.Skipped = append(plan.Skipped, p.Identity)
+		} else {
+			plan.Record = append(plan.Record, p.Identity)
+		}
+	}
+	if len(plan.Matched) == 0 {
+		return BatchPlan{}, ErrEmptySelection
+	}
+	return plan, nil
+}
+
+// PlanParcelBatch reports what ClassifyParcels would do with the batch,
+// applying the same checks and rejections, and appends nothing (S2.14).
+func (svc *Service) PlanParcelBatch(ctx context.Context, b ParcelBatch) (BatchPlan, error) {
+	return svc.planBatch(ctx, b)
+}
+
+// ClassifyParcels records one classify decision per selected parcel that is
+// not already recorded with the value, all or nothing: the batch is validated
+// in full, then appended once, in identity order, with one decision time
+// (design D4, D7, D8). A batch whose parcels are all skipped appends nothing.
+func (svc *Service) ClassifyParcels(ctx context.Context, b ParcelBatch) (BatchResult, error) {
+	plan, err := svc.planBatch(ctx, b)
+	if err != nil {
+		return BatchResult{}, err
+	}
+	res := BatchResult{BatchPlan: plan}
+	if len(plan.Record) == 0 {
+		return res, nil
+	}
+	at := svc.now().UTC()
+	ds := make([]Decision, len(plan.Record))
+	for i, id := range plan.Record {
+		ds[i] = Decision{
+			Kind: DecideClassify, Subject: ParcelSubject(id),
+			Fact: RegisteredRef(plan.Fact), Value: plan.Value, DecidedAt: at,
+		}
+	}
+	out, err := svc.decisions.AppendAll(ctx, ds)
+	if err != nil {
+		return BatchResult{}, fmt.Errorf("recording decisions: %w", err)
+	}
+	res.Decisions = out
+	return res, nil
 }

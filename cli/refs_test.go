@@ -176,3 +176,39 @@ func TestFindingPrefixTooShortRejected(t *testing.T) {
 	}
 	f.logUnchanged(t, before)
 }
+
+// resolveParcels, exercised through `parcels bulk` (cli spec "Every bulk
+// reference must resolve before anything is recorded"): references resolve
+// together, a duplicate counts once, and the first bad one is reported.
+func TestBulkReferencesResolveTogether(t *testing.T) {
+	f := parcelRefFixture(t, collisionSurveyor(t))
+	if err := f.run(t, "parcels", "bulk", "set-title", "instances/vm", vmID, "vm/", "disks/vm", "orphan"); err == nil {
+		// "vm/" matches nothing, so nothing was recorded.
+		t.Fatal("a bad reference must reject the command")
+	}
+	if n := len(f.decisions(t)); n != 0 {
+		t.Fatalf("log has %d decisions after a rejected command", n)
+	}
+	if err := f.run(t, "parcels", "bulk", "set-title", "instances/vm", vmID, "disks/vm", "orphan"); err != nil {
+		t.Fatal(err)
+	}
+	ds := f.decisions(t)
+	if len(ds) != 2 {
+		t.Fatalf("got %d decisions; want 2 (vm named twice counts once)", len(ds))
+	}
+}
+
+func TestBulkAmbiguousReferenceReportsCandidates(t *testing.T) {
+	f := parcelRefFixture(t, collisionSurveyor(t))
+	err := f.run(t, "parcels", "bulk", "set-title", "vm", "nosuch", "orphan")
+	if !errors.Is(err, cli.ErrAmbiguous) {
+		t.Fatalf("first bad reference in argument order is vm: got %v", err)
+	}
+	err = f.run(t, "parcels", "bulk", "set-title", "nosuch", "vm", "orphan")
+	if !errors.Is(err, cli.ErrNoMatch) {
+		t.Fatalf("first bad reference in argument order is nosuch: got %v", err)
+	}
+	if n := len(f.decisions(t)); n != 0 {
+		t.Errorf("log has %d decisions", n)
+	}
+}

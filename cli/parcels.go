@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"strings"
 	"text/tabwriter"
 
 	"github.com/spf13/cobra"
@@ -29,6 +30,7 @@ func (a *App) parcelsCmd(output *string) *cobra.Command {
 		a.parcelsAssignCmd(output),
 		a.parcelsSetEnvironmentCmd(output),
 		a.parcelsSetTitleCmd(output),
+		a.parcelsBulkCmd(output),
 	)
 	return parcels
 }
@@ -42,7 +44,7 @@ func dash(s string) string {
 }
 
 func (a *App) parcelsListCmd(output *string) *cobra.Command {
-	var estate string
+	var estate, assetType, location string
 	cmd := &cobra.Command{
 		Use:   "list",
 		Short: "List the estate's parcels",
@@ -51,22 +53,21 @@ func (a *App) parcelsListCmd(output *string) *cobra.Command {
 			if err != nil {
 				return err
 			}
-			filter := core.NewEstateName(estate)
-			if cmd.Flags().Changed("estate") {
-				// Estate checks the name: an undeclared estate is rejected.
-				if _, err := svc.Estate(cmd.Context(), filter); err != nil {
-					return err
-				}
+			f := core.ParcelFilter{
+				AssetType: core.AssetType(strings.TrimSpace(assetType)),
+				Location:  core.NewLocation(location),
 			}
-			parcels, err := svc.ListParcels(cmd.Context())
+			if cmd.Flags().Changed("estate") {
+				e := core.NewEstateName(estate)
+				f.Estate = &e
+			}
+			// Parcels rejects an undeclared estate.
+			parcels, err := svc.Parcels(cmd.Context(), f)
 			if err != nil {
 				return err
 			}
 			dtos := make([]parcelDTO, 0, len(parcels))
 			for _, p := range parcels {
-				if cmd.Flags().Changed("estate") && p.Estate != filter {
-					continue
-				}
 				dtos = append(dtos, parcelDTO{
 					Identity:    p.Identity.String(),
 					Name:        string(p.Name),
@@ -91,6 +92,8 @@ func (a *App) parcelsListCmd(output *string) *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&estate, "estate", "", "only the members of this estate (the commons included)")
+	cmd.Flags().StringVar(&assetType, "asset-type", "", "only parcels of exactly this asset type")
+	cmd.Flags().StringVar(&location, "location", "", "only parcels in exactly this location")
 	return cmd
 }
 

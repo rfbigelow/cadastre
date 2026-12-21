@@ -34,10 +34,12 @@ See proposal.md for the motivation. Decision numbers prefixed "FR" refer to
 
 ### D1: A summarizing scope on the recording view
 
-`Facts` gains `Summarize(s Subject, name string, read func() string) string`.
-It runs `read`, during which the rule reads through the same `Facts` as usual,
-then records one tuple: subject `s`, fact `summary/<name>`, state present, and
-the string `read` returned. It returns that string.
+`Facts` gains
+`Summarize(s Subject, name string, read func() []string) []string`. It runs
+`read`, during which the rule reads through the same `Facts` as usual, and
+treats the values `read` returned as a set: core sorts them and removes
+duplicates. It then records one tuple (subject `s`, fact `summary/<name>`,
+state present, the set encoded as a JSON array) and returns the set.
 
 `Facts` keeps two tuple lists:
 
@@ -51,8 +53,9 @@ fingerprints do not change. Nested calls are allowed; only the outermost
 summary enters the basis. The `summary/` prefix keeps summaries from colliding
 with `register/` and `observed/` facts.
 
-The rule must return a canonical string (sorted, without duplicates), because
-the value is digested as is.
+Core puts the set in canonical form, so a rule that returns its values in map
+order cannot make decisions reopen at random. The JSON encoding keeps values
+that contain a separator distinct.
 
 *Alternatives rejected:*
 
@@ -63,6 +66,8 @@ the value is digested as is.
   skipping the unobservable check.
 - *The verdict names its own basis.* It is a declaration separate from the
   reads, which is what FR-D6 rejected. A summary encloses its reads instead.
+- *The rule returns one ready-made string.* Fingerprint stability would then
+  depend on every rule remembering to sort.
 - *Fingerprint the observed claim.* It ties decisions to display text, so
   rewording a message would reopen them.
 
@@ -89,10 +94,12 @@ can turn an unobservable read into a pass or a fail (E6.5).
 ### D4: The single-location rule summarizes its regions
 
 `EstateSingleLocation.Evaluate` makes its `Members` and `Location` reads inside
-`Summarize(s, "regions", …)`, which returns the sorted region names joined by
-commas. The verdict logic does not change. The number of regional members,
-which decides not-applicable, is not in the summary: a failure already implies
-two or more regions, and only failures carry a fingerprint that matters.
+`Summarize(s, "regions", …)`, which returns the region set. The verdict logic
+does not change. The number of regional members, which decides not-applicable,
+is not in the summary: a failure already implies two or more regions, and only
+a failure raises a finding or is matched against a waiver. An estate that drops
+to one region passes (or is not applicable) whatever has been waived, and its
+waiver stays in the log unapplied.
 
 Regions are compared after `Region` reduces zones, so a member moving between
 two zones of one region no longer reopens a decision either.

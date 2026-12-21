@@ -24,6 +24,12 @@ reads it summarizes. (S2.8, S2.11.)
 - **THEN** the recorded evidence also includes one entry, with the estate as
   subject, whose value is the region set `us-central1` and `us-west1`
 
+#### Scenario: A summary ignores order and repetition
+
+- **WHEN** two evaluations of a rule summarize the same values, but in a
+  different order or with some values repeated
+- **THEN** the two evaluations have the same fingerprint
+
 #### Scenario: Reads outside a summary still count
 
 - **WHEN** a rule summarizes some of its reads and also reads another fact
@@ -90,3 +96,11 @@ members, or how many, are in each region. (S2.8, S2.11.)
   `us-central1`, `us-east1` and `us-west1`, and its only member in `us-east1`
   is assigned to another estate
 - **THEN** the finding is reopened with a different fingerprint
+
+#### Scenario: A waived estate drops to one region
+
+- **WHEN** the owner has waived the finding for an estate with two members in
+  `us-central1` and one in `us-west1`, and the member in `us-west1` is observed
+  absent
+- **THEN** the rule evaluates as pass, not waived, and no finding exists for
+  that estate and rule

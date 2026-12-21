@@ -19,7 +19,8 @@
       D2, D3), and have the evaluator digest the basis. Note on `Evidence`
       that a finding's fingerprint may digest a summary.
       - Verify in `core/summary_test.go`, using test-only rules, the
-        conformance-rules scenarios "Reads outside a summary still count",
+        conformance-rules scenarios "A summary ignores order and
+        repetition", "Reads outside a summary still count",
         "Rules without a summary are unaffected" and "Unobservable read inside
         a summary".
       - Also verify that a nested summary enters the evidence but not the
@@ -43,7 +44,7 @@
       - Verify that `TestAggregatePredicateDetectsDisagreement` still passes
         unmodified (scenario "Evidence covers aggregate reads").
 - [ ] 2.2 Verify in `core/single_location_test.go`, through `Reconcile` with
-      the starter rules and a waiver in the log, the five scenarios of
+      the starter rules and a waiver in the log, the six scenarios of
       "Single-location decisions hold while the region set is unchanged" and
       the findings scenario "Material change alters the fingerprint".
 - [ ] 2.3 Update the README Status section with the new behavior and the

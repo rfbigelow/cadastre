@@ -38,7 +38,11 @@ slice adds `parcels bulk assign|set-environment|set-title`, which classify a
 selection of parcels (named, or matched by `--asset-type`, `--location` and
 `--estate`) in one all-or-nothing batch of ordinary decisions, with `--dry-run`
 to preview; `parcels list` gains the same `--asset-type` and `--location`
-filters.
+filters. The `stable-aggregate-waivers` slice makes a decision on an
+`estate-single-location` finding hold while the estate's set of regions is
+unchanged, whichever parcels join or leave. **When upgrading to it**, every
+decision already made on that rule reopens once: run `findings list` and
+adjudicate those findings again.
 
 ## How it works
 

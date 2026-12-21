@@ -24,7 +24,9 @@ Invariants (E6). Any change that breaks one is a blocker:
   returns facts or decisions in (decisions apply in `Seq` order, via
   `core.InSequence`).
 - **E6.5 coverage:** absence treated as "observed absent" without checking the
-  survey's coverage, or `unknown` scored as a failure.
+  survey's coverage, or `unknown` scored as a failure; or a rule's summary
+  (`Facts.Summarize`) that lets an unobservable read produce anything but
+  `unknown`.
 - **E6.6 pins:** re-induction that overwrites a pinned (adjudicated) record
   instead of raising a finding.
 
@@ -42,6 +44,9 @@ Tests:
 
 - New behavior or a bug fix without a test, or a test that doesn't trace to
   a spec scenario.
+- A rule that summarizes its reads (`Facts.Summarize`) when the summary does
+  not determine its verdict, so a material change would not reopen a decision;
+  or one without tests of which changes reopen a decision and which don't.
 - Tests that call live GCP.
 - A test weakened or changed to make failing code pass.
 

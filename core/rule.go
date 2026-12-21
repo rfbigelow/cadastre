@@ -90,7 +90,7 @@ func (ev *Evaluator) Evaluate(r Rule, s Subject, waived func(Fingerprint) bool) 
 	f := &Facts{view: ev.view, observed: ev.observed, suppliers: ev.suppliers, coverage: ev.coverage}
 	v := r.Evaluate(s, f)
 	out.Evidence = f.Evidence()
-	out.Fingerprint = out.Evidence.Fingerprint()
+	out.Fingerprint = f.Fingerprint()
 	switch {
 	case f.unobservable:
 		out.Result = ResultUnknown

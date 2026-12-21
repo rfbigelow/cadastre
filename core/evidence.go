@@ -23,6 +23,7 @@ const (
 // normalized value), with the read's state. Fact names are namespaced so
 // registered and surveyed facts never collide (design D2): "register/<fact>"
 // or "observed/<key>", with labels read per key as "observed/labels/<key>".
+// A value a rule derived from its reads is "summary/<name>".
 type EvidenceTuple struct {
 	Subject Subject
 	Fact    string
@@ -44,7 +45,9 @@ func (e EvidenceTuple) less(o EvidenceTuple) bool {
 }
 
 // Evidence is the normalized set of tuples an evaluation read: sorted and
-// without duplicates, so it is independent of read order.
+// without duplicates, so it is independent of read order. A finding's
+// fingerprint is not always the digest of its evidence: where the rule
+// summarized reads, only the summary is digested. Use Finding.Fingerprint.
 type Evidence []EvidenceTuple
 
 // NewEvidence normalizes tuples into an evidence set.
@@ -74,6 +77,7 @@ func (e Evidence) Fingerprint() Fingerprint {
 
 func registeredEvidenceFact(f RegisteredFact) string { return "register/" + string(f) }
 func observedEvidenceFact(k FactKey) string          { return "observed/" + string(k) }
+func summaryEvidenceFact(name string) string         { return "summary/" + name }
 func labelEvidenceFact(key string) string            { return "observed/labels/" + key }
 
 const evidenceFactMembers = "register/members"

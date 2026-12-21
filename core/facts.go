@@ -2,6 +2,7 @@ package core
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 )
 
@@ -65,12 +66,18 @@ type Facts struct {
 	observed     observedFacts
 	suppliers    Suppliers
 	coverage     map[Scope]CoverageStatus
-	tuples       []EvidenceTuple
+	tuples       []EvidenceTuple // everything read, and every summary
+	basis        []EvidenceTuple // what the fingerprint digests: tuples not covered by a summary
+	summarizing  int             // depth of Summarize calls in progress
 	unobservable bool
 }
 
 func (f *Facts) record(s Subject, fact string, state ReadState, value string) {
-	f.tuples = append(f.tuples, EvidenceTuple{Subject: s, Fact: fact, State: state, Value: value})
+	t := EvidenceTuple{Subject: s, Fact: fact, State: state, Value: value}
+	f.tuples = append(f.tuples, t)
+	if f.summarizing == 0 {
+		f.basis = append(f.basis, t)
+	}
 	if state == ReadUnobservable {
 		f.unobservable = true
 	}
@@ -152,5 +159,31 @@ func (f *Facts) Label(p ParcelIdentity, key string) (string, ReadState) {
 	return value, state
 }
 
+// Summarize runs read and records the values it returns, as a set, as one
+// evidence tuple about s. In the fingerprint that tuple stands in for every
+// read made while read ran, so a decision holds while the set is unchanged.
+// The reads themselves are still recorded as evidence, and an unobservable
+// one still makes the evaluation unknown (E6.5). The set must determine the
+// rule's verdict as far as those reads affect it: a change it does not show
+// never reopens a decision (stable-aggregate-waivers D1, D3).
+//
+// The set is returned sorted and without duplicates.
+func (f *Facts) Summarize(s Subject, name string, read func() []string) []string {
+	f.summarizing++
+	values := read()
+	f.summarizing--
+
+	set := append([]string{}, values...) // never nil, so it encodes as []
+	slices.Sort(set)
+	set = slices.Compact(set)
+	encoded, _ := json.Marshal(set) // a []string always encodes
+	f.record(s, summaryEvidenceFact(name), ReadPresent, string(encoded))
+	return set
+}
+
 // Evidence returns the normalized set of everything read so far.
 func (f *Facts) Evidence() Evidence { return NewEvidence(f.tuples...) }
+
+// Fingerprint digests what was read so far, with each summary standing in
+// for the reads it covers.
+func (f *Facts) Fingerprint() Fingerprint { return NewEvidence(f.basis...).Fingerprint() }

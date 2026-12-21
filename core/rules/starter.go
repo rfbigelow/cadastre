@@ -4,7 +4,6 @@ package rules
 
 import (
 	"regexp"
-	"sort"
 	"strings"
 
 	"github.com/rfbigelow/cadastre/core"
@@ -46,7 +45,10 @@ func (EnvironmentSet) Evaluate(s core.Subject, f *core.Facts) core.Verdict {
 
 // EstateSingleLocation: the regional members of a declared estate share one
 // region. It is an aggregate over members; with fewer than two regional
-// members there is nothing to compare and the rule is not applicable.
+// members there is nothing to compare and the rule is not applicable. Its
+// reads are summarized by region, so a decision on a failure holds until a
+// region joins or leaves the set, whichever parcels come and go
+// (stable-aggregate-waivers D4).
 type EstateSingleLocation struct{}
 
 func (EstateSingleLocation) Name() string { return "estate-single-location" }
@@ -56,30 +58,28 @@ func (EstateSingleLocation) AppliesTo(s core.Subject, v core.RegisterView) bool 
 }
 
 func (EstateSingleLocation) Evaluate(s core.Subject, f *core.Facts) core.Verdict {
-	regions := map[string]bool{}
 	regional := 0
-	for _, m := range f.Members(s.Estate()) {
-		loc, st := f.Location(m)
-		if st != core.ReadPresent {
-			continue // unset location is ignored; unobservable makes it unknown
+	regions := f.Summarize(s, "regions", func() []string {
+		var rs []string
+		for _, m := range f.Members(s.Estate()) {
+			loc, st := f.Location(m)
+			if st != core.ReadPresent {
+				continue // unset location is ignored; unobservable makes it unknown
+			}
+			if r := Region(loc); r != "" {
+				rs = append(rs, r)
+			}
 		}
-		if r := Region(loc); r != "" {
-			regional++
-			regions[r] = true
-		}
-	}
+		regional = len(rs)
+		return rs
+	})
 	if regional < 2 {
 		return core.NotApplicable()
 	}
 	if len(regions) == 1 {
 		return core.Pass()
 	}
-	list := make([]string, 0, len(regions))
-	for r := range regions {
-		list = append(list, r)
-	}
-	sort.Strings(list)
-	return core.Fail("one regional location", strings.Join(list, ", "))
+	return core.Fail("one regional location", strings.Join(regions, ", "))
 }
 
 // regionRE matches a GCP region (us-central1) optionally followed by a zone

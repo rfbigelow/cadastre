@@ -21,7 +21,32 @@ var (
 	adminOnce sync.Once
 	adminDSN  string
 	adminErr  error
+
+	// containerID is the disposable Postgres container this run started, or
+	// "" if it started none. TestMain stops it.
+	containerID string
 )
+
+// containerLabel marks the containers these tests start, so that any left
+// behind by a run killed before TestMain could clean up are easy to find:
+//
+//	docker ps -q --filter label=cadastre.test
+const containerLabel = "cadastre.test=postgres"
+
+// TestMain stops the container adminDatabase started, whether or not it ever
+// became ready; --rm then removes it.
+func TestMain(m *testing.M) {
+	code := m.Run()
+	if containerID != "" {
+		if out, err := exec.Command("docker", "stop", "-t", "0", containerID).CombinedOutput(); err != nil {
+			fmt.Fprintf(os.Stderr, "stopping postgres container %s: %v\n%s", containerID, err, out)
+			if code == 0 {
+				code = 1
+			}
+		}
+	}
+	os.Exit(code)
+}
 
 // adminDatabase returns a DSN for a Postgres server: CADASTRE_TEST_DATABASE_URL
 // if set, else a disposable docker container (skipping if docker is absent).
@@ -36,14 +61,14 @@ func adminDatabase(t *testing.T) string {
 			adminErr = fmt.Errorf("docker not available and CADASTRE_TEST_DATABASE_URL not set")
 			return
 		}
-		out, err := exec.Command("docker", "run", "-d", "--rm",
+		out, err := exec.Command("docker", "run", "-d", "--rm", "--label", containerLabel,
 			"-e", "POSTGRES_PASSWORD=test", "-p", "127.0.0.1:0:5432", "postgres:16-alpine").Output()
 		if err != nil {
 			adminErr = fmt.Errorf("starting postgres container: %w", err)
 			return
 		}
-		id := strings.TrimSpace(string(out))
-		portOut, err := exec.Command("docker", "port", id, "5432/tcp").Output()
+		containerID = strings.TrimSpace(string(out))
+		portOut, err := exec.Command("docker", "port", containerID, "5432/tcp").Output()
 		if err != nil {
 			adminErr = fmt.Errorf("resolving container port: %w", err)
 			return
@@ -69,10 +94,6 @@ func adminDatabase(t *testing.T) string {
 			time.Sleep(300 * time.Millisecond)
 		}
 		adminDSN = dsn
-		// The --rm container lingers after tests; cheap at personal scale and
-		// reused across packages in one `go test` run is not needed.
-		exitHook := id
-		_ = exitHook
 	})
 	if adminErr != nil {
 		t.Skipf("postgres integration tests skipped: %v", adminErr)

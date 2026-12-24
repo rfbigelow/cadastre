@@ -8,7 +8,7 @@ import (
 
 // FactKey names one surveyable fact about a parcel. The starter vocabulary
 // (S2.19) covers existence, asset type, location, name, display name, key
-// type, and labels; it grows in later changes.
+// type, labels, and what a parcel is part of; it grows in later changes.
 type FactKey string
 
 const (
@@ -19,6 +19,11 @@ const (
 	FactDisplayName FactKey = "display-name"
 	FactKeyType     FactKey = "key-type"
 	FactLabels      FactKey = "labels"
+
+	// FactPartOf holds the identity of the parcel this one is part of. A part
+	// follows it in the register, so a surveyor records it only for resources
+	// that cannot exist apart from another (inherited-classification D1).
+	FactPartOf FactKey = "part-of"
 )
 
 // Value is a fact value in normalized form. Two values are the same fact

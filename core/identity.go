@@ -22,5 +22,8 @@ func NewParcelIdentity(name string) (ParcelIdentity, error) {
 
 func (id ParcelIdentity) String() string { return id.name }
 
+// Canonical lets an identity be a fact's value, as in FactPartOf.
+func (id ParcelIdentity) Canonical() string { return id.name }
+
 // IsZero reports whether the identity is the zero value (no parcel).
 func (id ParcelIdentity) IsZero() bool { return id.name == "" }

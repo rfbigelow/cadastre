@@ -7,16 +7,18 @@ import (
 )
 
 // FactKey names one surveyable fact about a parcel. The starter vocabulary
-// (S2.19) covers existence, asset type, location, name, and labels; it grows
-// in later changes.
+// (S2.19) covers existence, asset type, location, name, display name, key
+// type, and labels; it grows in later changes.
 type FactKey string
 
 const (
-	FactExistence FactKey = "existence"
-	FactAssetType FactKey = "asset-type"
-	FactLocation  FactKey = "location"
-	FactName      FactKey = "name"
-	FactLabels    FactKey = "labels"
+	FactExistence   FactKey = "existence"
+	FactAssetType   FactKey = "asset-type"
+	FactLocation    FactKey = "location"
+	FactName        FactKey = "name"
+	FactDisplayName FactKey = "display-name"
+	FactKeyType     FactKey = "key-type"
+	FactLabels      FactKey = "labels"
 )
 
 // Value is a fact value in normalized form. Two values are the same fact
@@ -58,6 +60,25 @@ func (l Location) Canonical() string { return string(l) }
 type Name string
 
 func (n Name) Canonical() string { return string(n) }
+
+// DisplayName is the free-text name a source shows for a parcel beside its
+// name. It is not unique and can change, so it never identifies a parcel.
+type DisplayName string
+
+// NewDisplayName trims surrounding whitespace. The rest is kept as the owner
+// wrote it; a blank display name becomes "", which means not observed.
+func NewDisplayName(raw string) DisplayName {
+	return DisplayName(strings.TrimSpace(raw))
+}
+
+func (n DisplayName) Canonical() string { return string(n) }
+
+// KeyType says who manages a service account key, e.g. system-managed or
+// user-managed. The set is open: a surveyor records whatever its source
+// reports, in lowercase and hyphenated.
+type KeyType string
+
+func (t KeyType) Canonical() string { return string(t) }
 
 // Labels is the observed label map. Its canonical form is key-sorted JSON, so
 // map ordering never reads as change.

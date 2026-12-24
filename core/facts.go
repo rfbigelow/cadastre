@@ -15,7 +15,7 @@ type Suppliers map[FactKey][]Source
 // The composition root passes CAI; tests pass the fake.
 func StarterSuppliers(sources ...Source) Suppliers {
 	s := make(Suppliers)
-	for _, k := range []FactKey{FactExistence, FactAssetType, FactLocation, FactName, FactLabels} {
+	for _, k := range []FactKey{FactExistence, FactAssetType, FactLocation, FactName, FactDisplayName, FactKeyType, FactLabels} {
 		s[k] = append([]Source(nil), sources...)
 	}
 	return s

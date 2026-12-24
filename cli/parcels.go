@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 	"text/tabwriter"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -11,12 +12,15 @@ import (
 )
 
 type parcelDTO struct {
-	Identity  string `json:"identity"`
-	Name      string `json:"name,omitempty"`
-	AssetType string `json:"assetType,omitempty"`
-	Location  string `json:"location,omitempty"`
-	Estate    string `json:"estate"`
-	Title     string `json:"title"`
+	Identity string `json:"identity"`
+	Name     string `json:"name,omitempty"`
+	// DisplayName and KeyType are omitted when not observed.
+	DisplayName string `json:"displayName,omitempty"`
+	AssetType   string `json:"assetType,omitempty"`
+	KeyType     string `json:"keyType,omitempty"`
+	Location    string `json:"location,omitempty"`
+	Estate      string `json:"estate"`
+	Title       string `json:"title"`
 	// Environment is the effective environment (own, else the estate's);
 	// empty when unset, rendered "-" in the text listing.
 	Environment string            `json:"environment"`
@@ -41,6 +45,25 @@ func dash(s string) string {
 		return "-"
 	}
 	return s
+}
+
+// oneLine replaces control characters with spaces, so free text can neither
+// break a table row nor reach the terminal as an escape sequence.
+func oneLine(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
+
+// typeText is the asset type, with the key type in parentheses if observed.
+func typeText(d parcelDTO) string {
+	if d.KeyType == "" {
+		return d.AssetType
+	}
+	return fmt.Sprintf("%s (%s)", d.AssetType, d.KeyType)
 }
 
 func (a *App) parcelsListCmd(output *string) *cobra.Command {
@@ -71,7 +94,9 @@ func (a *App) parcelsListCmd(output *string) *cobra.Command {
 				dtos = append(dtos, parcelDTO{
 					Identity:    p.Identity.String(),
 					Name:        string(p.Name),
+					DisplayName: string(p.DisplayName),
 					AssetType:   string(p.AssetType),
+					KeyType:     string(p.KeyType),
 					Location:    string(p.Location),
 					Estate:      string(p.Estate),
 					Title:       string(p.Title),
@@ -83,10 +108,10 @@ func (a *App) parcelsListCmd(output *string) *cobra.Command {
 				return writeJSON(a.Out, dtos)
 			}
 			w := tabwriter.NewWriter(a.Out, 2, 4, 2, ' ', 0)
-			fmt.Fprintln(w, "NAME\tTYPE\tLOCATION\tESTATE\tENVIRONMENT\tTITLE\tIDENTITY")
+			fmt.Fprintln(w, "NAME\tDISPLAY NAME\tTYPE\tLOCATION\tESTATE\tENVIRONMENT\tTITLE\tIDENTITY")
 			for _, d := range dtos {
-				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
-					d.Name, d.AssetType, d.Location, d.Estate, dash(d.Environment), d.Title, d.Identity)
+				fmt.Fprintf(w, "%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n",
+					d.Name, dash(oneLine(d.DisplayName)), typeText(d), d.Location, d.Estate, dash(d.Environment), d.Title, d.Identity)
 			}
 			return w.Flush()
 		},

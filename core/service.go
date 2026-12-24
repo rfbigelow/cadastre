@@ -136,6 +136,10 @@ func (svc *Service) parcelsAndRegister(ctx context.Context) ([]Parcel, *Register
 				p.Location = Location(f.Canonical)
 			case FactName:
 				p.Name = Name(f.Canonical)
+			case FactDisplayName:
+				p.DisplayName = DisplayName(f.Canonical)
+			case FactKeyType:
+				p.KeyType = KeyType(f.Canonical)
 			case FactLabels:
 				var m map[string]string
 				if err := json.Unmarshal([]byte(f.Canonical), &m); err == nil {

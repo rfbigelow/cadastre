@@ -1,2 +1,2 @@
-NAME  TYPE                             LOCATION     ESTATE   ENVIRONMENT  TITLE   IDENTITY
-vm    compute.googleapis.com/Instance  us-central1  commons  -            orphan  //compute.googleapis.com/projects/p/instances/vm
+NAME  DISPLAY NAME  TYPE                             LOCATION     ESTATE   ENVIRONMENT  TITLE   IDENTITY
+vm    -             compute.googleapis.com/Instance  us-central1  commons  -            orphan  //compute.googleapis.com/projects/p/instances/vm

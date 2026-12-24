@@ -12,6 +12,8 @@ type Parcel struct {
 	AssetType   AssetType
 	Location    Location
 	Name        Name
+	DisplayName DisplayName // "" when not observed
+	KeyType     KeyType     // "" when not observed
 	Labels      Labels
 }
 

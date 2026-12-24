@@ -37,6 +37,13 @@ running version does not know the fact. (S2.19, S2.17, E6.5.)
   to cover that scope
 - **THEN** the labels stay current
 
+#### Scenario: Another source closes nothing
+
+- **WHEN** a parcel's labels were observed by one source, and a later survey
+  covers only a scope of a different source and observes the parcel there
+  without labels
+- **THEN** the labels stay current
+
 #### Scenario: Closing survives a change of scope
 
 - **WHEN** a parcel's labels were observed in one scope, and a later survey

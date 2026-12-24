@@ -31,9 +31,10 @@
 - [ ] 1.3 Verify the four scenarios of "Removing a label ends what it induced"
       through the service. No change to `core/register.go` is expected.
 - [ ] 1.4 Update `REVIEW.md` under E6.5: closing a fact without a covered
-      observation of its parcel by the fact's source is a blocker. Update
-      README Status with the new behavior. Verify both against design D2 and
-      the Migration Plan.
+      observation of its parcel by the fact's source is a blocker, and so is
+      closing one outside the survey's own `SaveSurvey` transaction. Update
+      README Status with the new behavior. Verify both against design D1, D2
+      and the Migration Plan.
 
 ## 2. Missing data in the CAI surveyor (parallel-safe with group 1)
 

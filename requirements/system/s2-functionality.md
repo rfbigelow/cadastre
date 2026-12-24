@@ -21,7 +21,9 @@ are classified into estates.
 **Inputs:** Owner declarations; survey observations.
 **Outputs:** The in-core domain model used by the engine.
 **Rules:** Membership is a strict partition (E6.2); unassigned parcels belong to
-the *commons*; environment is an estate fact that parcels inherit with override;
+the *commons*; environment and title are estate facts that parcels inherit with
+override; a parcel that is *part of* another existing parcel, and has no
+membership of its own, follows it, taking its estate, environment and title;
 config is survey-only and never an estate/parcel command (it is observed, not
 recorded).
 **Relates to:** G3.1; E6.2; *estate*, *parcel*, *partition*, *spec/status* (E1).
@@ -57,8 +59,10 @@ declare_estate(n)      | n         | unset         | unset     | empty          
 set_environment(e,v)   | —         | v             | —         | —                | recomputed
 set_title(e,t)         | —         | —             | t         | —                | recomputed
 set_spec_attr(e,k,v)   | —         | —             | —         | —                | recomputed
-assign_parcel(e,p)     | —         | —             | —         | adds p           | recomputed
-remove_parcel(e,p)     | —         | —             | —         | removes p        | recomputed
+assign_parcel(e,p)     | —         | —             | —         | adds p (*)       | recomputed
+remove_parcel(e,p)     | —         | —             | —         | removes p (*)    | recomputed
+
+(*) and every part that follows p
 ```
 
 ```
@@ -66,12 +70,14 @@ Types: PARCEL, ESTATE, ENVIRONMENT, TITLE, IDENTITY
 
 Creators:
   observe_parcel: IDENTITY → PARCEL
+  observe_part:   IDENTITY × PARCEL → PARCEL   (a parcel that is part of another)
 
 Queries:
   identity:        PARCEL → IDENTITY
-  estate:          PARCEL → ESTATE        (the commons until assigned)
+  estate:          PARCEL → ESTATE        (assigned, or followed; else the commons)
   environment:     PARCEL → ENVIRONMENT   (effective: estate default, or override)
-  title:           PARCEL → TITLE
+  title:           PARCEL → TITLE         (effective: estate default, or override)
+  part_of:         PARCEL → PARCEL | none (survey-only; the parcel it is part of)
   config:          PARCEL → SET[OBSERVATION]   (survey-only; read, never set here)
 
 Commands:
@@ -83,12 +89,13 @@ Commands:
 Command-query table (PARCEL):
 
 ```
-                          | identity | estate    | environment        | title    | config
---------------------------+----------+-----------+--------------------+----------+------------------
-observe_parcel(id)        | id       | commons   | inherited (unset)  | orphan   | from survey
-assign_to_estate(p,e)     | —        | e         | inherited from e   | —        | —
-set_environment_ovr(p,v)  | —        | —         | v (override)       | —        | —
-set_title(p,t)            | —        | —         | —                  | t        | —
+                          | identity | estate    | environment        | title             | part_of | config
+--------------------------+----------+-----------+--------------------+-------------------+---------+------------
+observe_parcel(id)        | id       | commons   | inherited (unset)  | inherited (orphan)| none    | from survey
+observe_part(id,w)        | id       | w's       | w's                | w's               | w       | from survey
+assign_to_estate(p,e)     | —        | e         | inherited from e   | inherited from e  | —       | —
+set_environment_ovr(p,v)  | —        | —         | v (override)       | —                 | —       | —
+set_title(p,t)            | —        | —         | —                  | t (override)      | —       | —
 ```
 
 ### S2.2: Register and recording with provenance

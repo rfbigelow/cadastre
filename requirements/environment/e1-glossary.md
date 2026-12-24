@@ -43,9 +43,10 @@ not their sub-resources (the *survey horizon*). See E2, E3.
 
 ### Commons
 *System type.* The default *estate* that holds *parcels* not yet adjudicated to
-a specific estate. A parcel in the commons typically has *title* = orphan /
-unadjudicated until the owner classifies it out. Preserves the membership
-*partition* (every parcel belongs to exactly one estate).
+a specific estate, unless they follow the parcel they are part of. A parcel in
+the commons typically has *title* = orphan / unadjudicated until the owner
+classifies it out. Preserves the membership *partition* (every parcel belongs to
+exactly one estate).
 
 ### Conformance
 *System metric.* The fraction of **applicable, evaluable, non-waived** rule
@@ -153,7 +154,10 @@ not rebuildable. See *survey*, *register*.
 ### Parcel
 *System type (ADT).* A *GCP resource* as a domain entity: the atomic registrable
 unit, with stable identity, belonging to **exactly one** *estate* (the
-*partition*). Carries registered facts (membership, environment override, title).
+*partition*). Carries registered facts (membership, and overrides of its
+estate's environment and title). A parcel can be **part of** another, as a
+service account key is part of its service account; with no membership of its
+own, it follows that parcel, taking its estate, environment and title.
 v1 parcel grain = whatever CAI can see. See *estate*, *register*.
 
 ### Partition
@@ -255,7 +259,8 @@ fidelity, low coverage — the closest in kind to the domain model.
 ### Title
 *System value object.* The *provenance/intentionality* of a *parcel* or *estate*
 — deliberately-mine vs auto-created vs orphaned — rather than a literal "owner =
-me" (degenerate at personal scale). A registered fact. The cadastral
+me" (degenerate at personal scale). A registered fact; a parcel without its own
+title inherits its estate's, and is orphan if there is none. The cadastral
 "proprietorship." See *provenance*, *commons*.
 
 ### Waiver (caveat)

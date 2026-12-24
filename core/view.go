@@ -26,8 +26,9 @@ func (r Record) Pinned() bool { return r.Provenance == ProvenanceAdjudicated }
 
 // RegisterView is the read-only face of the register that rule selectors and
 // the recording Facts view consume (design D6). Effective accessors resolve
-// defaults on read: membership commons, environment unset (after
-// inheritance), parcel title orphan, estate title unset.
+// on read: a parcel without its own record takes the value of the parcel it
+// follows, then its estate's; the defaults are membership commons, environment
+// unset, parcel title orphan, estate title unset.
 type RegisterView interface {
 	// Record returns the record for (subject, fact), if one exists.
 	Record(s Subject, f RegisteredFact) (Record, bool)
@@ -36,7 +37,7 @@ type RegisterView interface {
 	Membership(p ParcelIdentity) EstateName
 
 	// Environment is the subject's effective environment: for a parcel its
-	// own record, else its estate's, else unset; for an estate its record.
+	// own record, else what it inherits, else unset; for an estate its record.
 	Environment(s Subject) Environment
 
 	// Title is the subject's effective title.

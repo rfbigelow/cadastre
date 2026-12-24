@@ -18,6 +18,7 @@ type Resource struct {
 	DisplayName core.DisplayName
 	KeyType     core.KeyType
 	Labels      core.Labels
+	PartOf      core.ParcelIdentity
 	Payload     []byte
 }
 
@@ -66,6 +67,9 @@ func (f *Surveyor) Survey(_ context.Context, s *core.Survey) error {
 			}
 			if r.Labels != nil {
 				s.RecordObservation(core.Observation{Subject: r.Identity, Key: core.FactLabels, Value: r.Labels, Scope: scope})
+			}
+			if !r.PartOf.IsZero() {
+				s.RecordObservation(core.Observation{Subject: r.Identity, Key: core.FactPartOf, Value: r.PartOf, Scope: scope})
 			}
 			if r.Payload != nil {
 				s.RecordPayload(core.RawPayload{Subject: r.Identity, Source: core.SourceFake, Payload: r.Payload})

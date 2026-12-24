@@ -31,11 +31,12 @@ type Induction struct {
 
 // Register is the register of title: at most one record per (subject,
 // registered fact), resolved from ground truth alone (design D4). It holds
-// only asserted records; defaults are resolved on read.
+// only asserted records; inherited values and defaults are resolved on read.
 type Register struct {
 	parcels    []ParcelIdentity
 	exists     map[ParcelIdentity]bool
 	labels     map[ParcelIdentity]Labels
+	partOf     map[ParcelIdentity]ParcelIdentity
 	estates    []EstateName
 	declared   map[EstateName]bool
 	records    map[recordKey]Record
@@ -51,6 +52,7 @@ func ResolveRegister(rows []FactRow, decisions []Decision) *Register {
 	r := &Register{
 		exists:     make(map[ParcelIdentity]bool),
 		labels:     make(map[ParcelIdentity]Labels),
+		partOf:     make(map[ParcelIdentity]ParcelIdentity),
 		declared:   make(map[EstateName]bool),
 		records:    make(map[recordKey]Record),
 		inductions: make(map[recordKey]Induction),
@@ -65,6 +67,10 @@ func ResolveRegister(rows []FactRow, decisions []Decision) *Register {
 			var m map[string]string
 			if err := json.Unmarshal([]byte(row.Canonical), &m); err == nil {
 				r.labels[row.Subject] = Labels(m)
+			}
+		case FactPartOf:
+			if whole, err := NewParcelIdentity(row.Canonical); err == nil {
+				r.partOf[row.Subject] = whole
 			}
 		}
 	}
@@ -180,33 +186,64 @@ func (r *Register) Induction(s Subject, f RegisteredFact) (Induction, bool) {
 // Labels returns the parcel's currently observed labels (nil if none).
 func (r *Register) Labels(p ParcelIdentity) Labels { return r.labels[p] }
 
-// Membership is the parcel's effective estate: its record, else the commons.
+// whole returns the parcel p follows: the one it is observed as part of, if
+// that exists and p has no membership record of its own
+// (inherited-classification D2).
+func (r *Register) whole(p ParcelIdentity) (ParcelIdentity, bool) {
+	if _, ok := r.Record(ParcelSubject(p), FactMembership); ok {
+		return ParcelIdentity{}, false
+	}
+	w, ok := r.partOf[p]
+	return w, ok && r.exists[w]
+}
+
+// effective resolves a fact to the subject's own record, else to what a
+// parcel inherits: from the parcel it follows, then from the estate. Only
+// records are consulted, so following goes one level and cannot loop (D4).
+func (r *Register) effective(s Subject, f RegisteredFact) (string, bool) {
+	if rec, ok := r.Record(s, f); ok || !s.IsParcel() {
+		return rec.Value, ok
+	}
+	if w, ok := r.whole(s.Parcel()); ok {
+		s = ParcelSubject(w)
+		if rec, ok := r.Record(s, f); ok {
+			return rec.Value, true
+		}
+	}
+	if f == FactMembership {
+		return "", false
+	}
+	estate := Commons
+	if rec, ok := r.Record(s, FactMembership); ok {
+		estate = EstateName(rec.Value)
+	}
+	rec, ok := r.Record(EstateSubject(estate), f)
+	return rec.Value, ok
+}
+
+// Membership is the parcel's effective estate: its record, else the estate of
+// the parcel it follows, else the commons.
 func (r *Register) Membership(p ParcelIdentity) EstateName {
-	if rec, ok := r.Record(ParcelSubject(p), FactMembership); ok {
-		return EstateName(rec.Value)
+	if v, ok := r.effective(ParcelSubject(p), FactMembership); ok {
+		return EstateName(v)
 	}
 	return Commons
 }
 
-// Environment is the subject's effective environment. A parcel's own record
-// (an override) wins, else its estate's environment, else unset.
+// Environment is the subject's effective environment: its record, else what a
+// parcel inherits, else unset.
 func (r *Register) Environment(s Subject) Environment {
-	if rec, ok := r.Record(s, FactEnvironment); ok {
-		return Environment(rec.Value)
-	}
-	if s.IsParcel() {
-		if rec, ok := r.Record(EstateSubject(r.Membership(s.Parcel())), FactEnvironment); ok {
-			return Environment(rec.Value)
-		}
+	if v, ok := r.effective(s, FactEnvironment); ok {
+		return Environment(v)
 	}
 	return EnvironmentUnset
 }
 
-// Title is the subject's effective title: its record, else orphan for a
-// parcel and unset for an estate.
+// Title is the subject's effective title: its record, else what a parcel
+// inherits, else orphan for a parcel and unset for an estate.
 func (r *Register) Title(s Subject) Title {
-	if rec, ok := r.Record(s, FactTitle); ok {
-		return Title(rec.Value)
+	if v, ok := r.effective(s, FactTitle); ok {
+		return Title(v)
 	}
 	if s.IsParcel() {
 		return TitleOrphan

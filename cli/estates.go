@@ -147,7 +147,9 @@ func (a *App) estatesSetTitleCmd(output *string) *cobra.Command {
 	return &cobra.Command{
 		Use:   "set-title <estate> <title>",
 		Short: "Set a declared estate's title: deliberately-mine, auto-created, or orphan",
-		Args:  cobra.ExactArgs(2),
+		Long: "Set a declared estate's title: deliberately-mine, auto-created, or orphan.\n\n" +
+			"Parcels in the estate that have no title of their own take this one.",
+		Args: cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			title, err := core.ParseTitle(args[1])
 			if err != nil {

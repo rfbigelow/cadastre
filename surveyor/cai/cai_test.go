@@ -162,6 +162,8 @@ func TestOnlyReadMethodsInvoked(t *testing.T) {
 	}
 }
 
+const accountName = "//iam.googleapis.com/projects/p/serviceAccounts/1"
+
 // surveyOne surveys a single asset of the given type and data, and returns
 // its observed facts.
 func surveyOne(t *testing.T, assetType string, data map[string]any) map[core.FactKey]string {
@@ -172,7 +174,7 @@ func surveyOne(t *testing.T, assetType string, data map[string]any) map[core.Fac
 	}
 	stub := &stubLister{responses: map[string][]stubResponse{"projects/p": {{assets: []*assetpb.Asset{{
 		Name: "//example.googleapis.com/projects/p/things/1234567890", AssetType: assetType,
-		Resource: &assetpb.Resource{Data: st},
+		Resource: &assetpb.Resource{Data: st, Parent: accountName},
 	}}}}}}
 	survey := runSurvey(t, cai.NewWithLister(stub, []string{"projects/p"}))
 	if !survey.Complete() {
@@ -322,5 +324,90 @@ func TestMissingDataDoesNotRemoveFacts(t *testing.T) {
 		if len(ps) != 1 || len(ps[0].Labels) != c.labels {
 			t.Errorf("%s: parcels = %+v, want one with %d labels", c.name, ps, c.labels)
 		}
+	}
+}
+
+// keyAsset is a service account key whose reported parent is parent.
+func keyAsset(parent string) *assetpb.Asset {
+	data, _ := structpb.NewStruct(map[string]any{"keyType": "SYSTEM_MANAGED"})
+	return &assetpb.Asset{
+		Name: accountName + "/keys/k", AssetType: "iam.googleapis.com/ServiceAccountKey",
+		Resource: &assetpb.Resource{Parent: parent, Data: data},
+	}
+}
+
+// survey spec "Key is part of its service account" and "Other parents are not
+// recorded".
+func TestOnlyKeysArePartOfTheirParent(t *testing.T) {
+	facts := surveyOne(t, "iam.googleapis.com/ServiceAccountKey", map[string]any{})
+	if got := facts[core.FactPartOf]; got != accountName {
+		t.Errorf("key is part of %q, want %s", got, accountName)
+	}
+	facts = surveyOne(t, "storage.googleapis.com/Bucket", map[string]any{})
+	if got, ok := facts[core.FactPartOf]; ok {
+		t.Errorf("bucket is part of %q, want nothing", got)
+	}
+}
+
+// survey spec "Missing parent is not guessed". A parent that is not a full
+// resource name is no parent.
+func TestMissingParentFailsScopeButObservesTheRest(t *testing.T) {
+	for _, parent := range []string{"", "projects/p/serviceAccounts/1"} {
+		stub := &stubLister{responses: map[string][]stubResponse{"projects/p": {
+			{assets: []*assetpb.Asset{keyAsset(parent)}, next: "page-2"},
+			{assets: []*assetpb.Asset{vmAsset(listedVM)}},
+		}}}
+		survey := runSurvey(t, cai.NewWithLister(stub, []string{"projects/p"}))
+		if failed := survey.FailedScopes(); len(failed) != 1 || failed[0].Name != "projects/p" {
+			t.Errorf("parent %q: failed scopes = %v, want projects/p", parent, failed)
+		}
+		exists := map[string]bool{}
+		for _, o := range survey.Observations() {
+			if o.Key == core.FactExistence {
+				exists[o.Subject.String()] = true
+			}
+			if o.Key == core.FactPartOf {
+				t.Errorf("parent %q: %s observed as part of %s", parent, o.Subject, o.Value.Canonical())
+			}
+		}
+		if !exists[accountName+"/keys/k"] || !exists[listedVM] {
+			t.Errorf("parent %q: observed %v, want the key and the instance", parent, exists)
+		}
+	}
+}
+
+// survey spec "Missing parent does not detach a key", through the service.
+func TestMissingParentDoesNotDetachKey(t *testing.T) {
+	ctx := context.Background()
+	svc := core.NewService(memory.New(), memory.NewDecisionLog(), rules.Starter(), core.StarterSuppliers(core.SourceCAI))
+	at := time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC)
+	data, _ := structpb.NewStruct(map[string]any{})
+	account := &assetpb.Asset{Name: accountName, AssetType: "iam.googleapis.com/ServiceAccount", Resource: &assetpb.Resource{Data: data}}
+	survey := func(parent string) {
+		t.Helper()
+		at = at.Add(time.Hour)
+		stub := &stubLister{responses: map[string][]stubResponse{"projects/p": {{assets: []*assetpb.Asset{account, keyAsset(parent)}}}}}
+		if _, err := svc.RunSurvey(ctx, at, cai.NewWithLister(stub, []string{"projects/p"})); err != nil {
+			t.Fatal(err)
+		}
+	}
+	survey(accountName)
+	if _, err := svc.DeclareEstate(ctx, "payments"); err != nil {
+		t.Fatal(err)
+	}
+	id, err := core.NewParcelIdentity(accountName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.AssignParcel(ctx, id, "payments"); err != nil {
+		t.Fatal(err)
+	}
+	survey("")
+	e, err := svc.Estate(ctx, "payments")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(e.Status.Members) != 2 {
+		t.Errorf("payments members = %v, want the account and its key", e.Status.Members)
 	}
 }

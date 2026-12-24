@@ -10,7 +10,9 @@ Invariants (E6). Any change that breaks one is a blocker:
 
 - **E6.1 read-only:** any create, update or delete call against GCP, or
   credentials or scopes wider than read-only.
-- **E6.2 partition:** a parcel can end up in no estate, or in more than one.
+- **E6.2 partition:** a parcel can end up in no estate, or in more than one; or
+  a parcel with its own membership record follows the parcel it is part of
+  (inherited-classification D2).
 - **E6.3 append-only decisions:** decisions updated, deleted or pruned instead
   of superseded; a migration that drops, disables, or bypasses the
   `decisions` append-only triggers, or that updates or deletes decision rows;
@@ -30,7 +32,8 @@ Invariants (E6). Any change that breaks one is a blocker:
   a covered scope, or closed outside the survey's `SaveSurvey` transaction
   (close-unreported-facts D1, D2).
 - **E6.6 pins:** re-induction that overwrites a pinned (adjudicated) record
-  instead of raising a finding.
+  instead of raising a finding; or an inherited value stored as a record
+  (inherited-classification D3).
 
 Architecture:
 

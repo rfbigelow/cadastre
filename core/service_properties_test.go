@@ -56,17 +56,22 @@ func checkAppendOnly(t *testing.T, before, after []core.Decision, step int) {
 // estates spec "Partition holds under any command sequence" (S6.3) and
 // adjudication spec "No deletion path" (E6.3).
 func TestPartitionAndAppendOnlyUnderRandomCommands(t *testing.T) {
-	names := []string{pName, qName, rName, "//compute.googleapis.com/projects/p/instances/d"}
+	names := []string{pName, qName, rName, "//compute.googleapis.com/projects/p/instances/d",
+		"//compute.googleapis.com/projects/p/instances/e", "//compute.googleapis.com/projects/p/instances/f"}
 	all := make([]fake.Resource, len(names))
 	for i, n := range names {
-		all[i] = res(t, n, []string{"us-central1", "us-west1", "global", "europe-west1"}[i], core.Labels{"estate": []string{"payments", "billing", "nope", ""}[i]})
+		all[i] = res(t, n, []string{"us-central1", "us-west1", "global", "europe-west1", "", ""}[i], core.Labels{"estate": []string{"payments", "billing", "nope", "", "", ""}[i]})
+	}
+	// r and d are part of each other, e of p, and f of itself.
+	for part, whole := range map[int]int{2: 3, 3: 2, 4: 0, 5: 5} {
+		all[part].PartOf = all[whole].Identity
 	}
 	estates := []core.EstateName{"payments", "billing", "ledger", "commons", "undeclared", ""}
 	titles := []core.Title{core.TitleDeliberatelyMine, core.TitleAutoCreated, core.TitleOrphan, "bogus"}
 	envs := []core.Environment{"prod", "dev", "", "experiment"}
 	outcomes := []core.Outcome{core.OutcomeAcceptReality, core.OutcomeAcceptModel, core.OutcomeWaive, "nonsense"}
 
-	appended, adjudicated := 0, 0
+	appended, adjudicated, followed := 0, 0, 0
 	for seed := int64(1); seed <= 25; seed++ {
 		rng := rand.New(rand.NewSource(seed))
 		w := newWorld(t, all...)
@@ -124,10 +129,22 @@ func TestPartitionAndAppendOnlyUnderRandomCommands(t *testing.T) {
 			}
 			checkAppendOnly(t, before, after, step)
 			checkPartition(t, w, step)
+			out, err := w.svc.Reconcile(w.ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, p := range out.Register.Parcels() {
+				if _, own := out.Register.Record(core.ParcelSubject(p), core.FactMembership); !own && out.Register.Membership(p) != core.Commons {
+					followed++
+				}
+			}
 			if !sort.SliceIsSorted(after, func(i, j int) bool { return after[i].Seq < after[j].Seq }) {
 				t.Fatalf("seed %d step %d: log out of sequence order", seed, step)
 			}
 		}
+	}
+	if followed == 0 {
+		t.Error("the random sequences must include parcels that follow another")
 	}
 	if appended == 0 || adjudicated == 0 {
 		t.Errorf("the random sequences must exercise accepted commands, adjudications included; appended %d, adjudicated %d", appended, adjudicated)

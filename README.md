@@ -45,12 +45,17 @@ decision already made on that rule reopens once: run `findings list` and
 adjudicate those findings again. The `observed-names-and-key-types` slice
 records two more observed facts and shows them in `parcels list`: a resource's
 display name, and whether a service account key is system-managed or
-user-managed. They appear after the next `sync`. A system-managed key is only
-labeled; it still needs classifying like any other parcel. The
-`close-unreported-facts` slice stops keeping facts a resource no longer has:
+user-managed. They appear after the next `sync`. The key type is only a label
+and changes no classification. The `close-unreported-facts` slice stops keeping facts a resource no longer has:
 when a survey covers a parcel and its source no longer reports a fact, such as
 its labels, that fact ends. Removing an `estate` or `environment` label therefore
-takes effect at the next `sync`, unless the owner has adjudicated the value.
+takes effect at the next `sync`, unless the owner has adjudicated the value. With
+the `inherited-classification` slice, a parcel without its own title takes its
+estate's, as it already does the environment; listings show this as soon as the
+new version runs. After the next `sync`, a service account key also follows its
+service account: it takes the account's estate, environment and title, so a
+rotated key needs no new decision. A key that was ever assigned, or that carries
+an `estate` label, does not follow.
 
 ## How it works
 

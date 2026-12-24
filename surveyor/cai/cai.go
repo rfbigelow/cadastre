@@ -76,8 +76,13 @@ func (s *Surveyor) Survey(ctx context.Context, survey *core.Survey) error {
 // their having been removed (E6.5).
 var errMissingData = errors.New("cai: a resource was listed without its data")
 
-// surveyScope observes every page of one scope. A resource without data fails
-// the scope only once the rest of it has been observed.
+// errMissingParent fails a scope that lists a service account key without its
+// parent. A key always has an account, so the parent was not observed; were
+// the scope covered, the key would leave its account's estate (E6.5).
+var errMissingParent = errors.New("cai: a service account key was listed without its parent")
+
+// surveyScope observes every page of one scope. A resource listed incompletely
+// fails the scope only once the rest of it has been observed.
 func (s *Surveyor) surveyScope(ctx context.Context, survey *core.Survey, parent string, scope core.Scope) error {
 	var incomplete error
 	token := ""
@@ -92,6 +97,9 @@ func (s *Surveyor) surveyScope(ctx context.Context, survey *core.Survey, parent 
 			}
 			if a.GetResource().GetData() == nil {
 				incomplete = errMissingData
+			}
+			if _, ok := accountOf(a); !ok && a.GetAssetType() == serviceAccountKeyType {
+				incomplete = errMissingParent
 			}
 		}
 		if next == "" {
@@ -164,6 +172,9 @@ func observe(survey *core.Survey, scope core.Scope, a *assetpb.Asset) error {
 			record(core.FactKeyType, kt)
 		}
 	}
+	if account, ok := accountOf(a); ok {
+		record(core.FactPartOf, account)
+	}
 	if labels := labelsFrom(data); labels != nil {
 		record(core.FactLabels, labels)
 	}
@@ -188,8 +199,9 @@ func nameFrom(a *assetpb.Asset, data *structpb.Struct) string {
 	return path.Base(a.GetName())
 }
 
-// serviceAccountKeyType is the only asset type whose keyType field is read;
-// other types may use that field for something else.
+// serviceAccountKeyType is the only asset type whose keyType field and parent
+// are read. Other types may use keyType for something else, and most report the
+// project as their parent, which they must not follow.
 const serviceAccountKeyType = "iam.googleapis.com/ServiceAccountKey"
 
 // keyTypeFrom translates a service account key's keyType, e.g. SYSTEM_MANAGED
@@ -201,6 +213,17 @@ func keyTypeFrom(data *structpb.Struct) core.KeyType {
 		return ""
 	}
 	return core.KeyType(strings.ReplaceAll(strings.ToLower(raw), "_", "-"))
+}
+
+// accountOf returns the service account a key is part of, from the parent the
+// source reports. It is false for any other asset type, and for a key whose
+// parent is missing or not a full resource name.
+func accountOf(a *assetpb.Asset) (core.ParcelIdentity, bool) {
+	if a.GetAssetType() != serviceAccountKeyType {
+		return core.ParcelIdentity{}, false
+	}
+	id, err := core.NewParcelIdentity(a.GetResource().GetParent())
+	return id, err == nil
 }
 
 func labelsFrom(data *structpb.Struct) core.Labels {

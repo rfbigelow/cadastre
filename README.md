@@ -42,7 +42,11 @@ filters. The `stable-aggregate-waivers` slice makes a decision on an
 `estate-single-location` finding hold while the estate's set of regions is
 unchanged, whichever parcels join or leave. **When upgrading to it**, every
 decision already made on that rule reopens once: run `findings list` and
-adjudicate those findings again.
+adjudicate those findings again. The `observed-names-and-key-types` slice
+records two more observed facts and shows them in `parcels list`: a resource's
+display name, and whether a service account key is system-managed or
+user-managed. They appear after the next `sync`. A system-managed key is only
+labeled; it still needs classifying like any other parcel.
 
 ## How it works
 

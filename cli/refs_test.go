@@ -212,3 +212,19 @@ func TestBulkAmbiguousReferenceReportsCandidates(t *testing.T) {
 		t.Errorf("log has %d decisions", n)
 	}
 }
+
+// cli spec "Display name as a reference is rejected".
+func TestParcelDisplayNameIsNotAReference(t *testing.T) {
+	r := fakeResource(t, vmID, "vm")
+	r.DisplayName = "Training images"
+	f := parcelRefFixture(t, &fake.Surveyor{Scopes: map[string]fake.ScopeContent{"projects/p": {Resources: []fake.Resource{r}}}})
+	if _, err := f.svc.DeclareEstate(context.Background(), "payments"); err != nil {
+		t.Fatal(err)
+	}
+	before := f.decisions(t)
+	err := f.run(t, "parcels", "assign", "Training images", "payments")
+	if !errors.Is(err, cli.ErrNoMatch) {
+		t.Fatalf("want ErrNoMatch, got %v", err)
+	}
+	f.logUnchanged(t, before)
+}

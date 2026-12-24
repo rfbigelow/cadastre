@@ -159,3 +159,81 @@ func TestOnlyReadMethodsInvoked(t *testing.T) {
 		}
 	}
 }
+
+// surveyOne surveys a single asset of the given type and data, and returns
+// its observed facts.
+func surveyOne(t *testing.T, assetType string, data map[string]any) map[core.FactKey]string {
+	t.Helper()
+	st, err := structpb.NewStruct(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stub := &stubLister{responses: map[string][]stubResponse{"projects/p": {{assets: []*assetpb.Asset{{
+		Name: "//example.googleapis.com/projects/p/things/1234567890", AssetType: assetType,
+		Resource: &assetpb.Resource{Data: st},
+	}}}}}}
+	survey := runSurvey(t, cai.NewWithLister(stub, []string{"projects/p"}))
+	if !survey.Complete() {
+		t.Fatal("survey should be complete")
+	}
+	facts := map[core.FactKey]string{}
+	for _, o := range survey.Observations() {
+		facts[o.Key] = o.Value.Canonical()
+	}
+	return facts
+}
+
+// observation-store spec "Display name is stored beside the name" and "Blank
+// display name is not stored" (surveyor part). A non-string is ignored.
+func TestDisplayNameObserved(t *testing.T) {
+	for name, c := range map[string]struct {
+		data map[string]any
+		want string // "" means not observed
+	}{
+		"present":    {map[string]any{"displayName": " Training images "}, "Training images"},
+		"missing":    {map[string]any{}, ""},
+		"empty":      {map[string]any{"displayName": ""}, ""},
+		"whitespace": {map[string]any{"displayName": " \t\n"}, ""},
+		"non-string": {map[string]any{"displayName": map[string]any{"text": "x"}}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			facts := surveyOne(t, "aiplatform.googleapis.com/Dataset", c.data)
+			got, observed := facts[core.FactDisplayName]
+			if got != c.want || observed != (c.want != "") {
+				t.Errorf("display name = %q (observed %v), want %q", got, observed, c.want)
+			}
+			if facts[core.FactName] != "1234567890" {
+				t.Errorf("name = %q, want it unaffected", facts[core.FactName])
+			}
+		})
+	}
+}
+
+// survey spec "Service account keys are observed whatever their type": all
+// four scenarios.
+func TestServiceAccountKeyType(t *testing.T) {
+	const key = "iam.googleapis.com/ServiceAccountKey"
+	for name, c := range map[string]struct {
+		assetType string
+		data      map[string]any
+		want      string // "" means not observed
+	}{
+		"system-managed":   {key, map[string]any{"keyType": "SYSTEM_MANAGED"}, "system-managed"},
+		"user-managed":     {key, map[string]any{"keyType": "USER_MANAGED"}, "user-managed"},
+		"missing":          {key, map[string]any{}, ""},
+		"empty":            {key, map[string]any{"keyType": ""}, ""},
+		"unspecified":      {key, map[string]any{"keyType": "KEY_TYPE_UNSPECIFIED"}, ""},
+		"other asset type": {"example.googleapis.com/Thing", map[string]any{"keyType": "USER_MANAGED"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			facts := surveyOne(t, c.assetType, c.data)
+			if facts[core.FactExistence] != "true" {
+				t.Error("the resource must be observed whatever its key type")
+			}
+			got, observed := facts[core.FactKeyType]
+			if got != c.want || observed != (c.want != "") {
+				t.Errorf("key type = %q (observed %v), want %q", got, observed, c.want)
+			}
+		})
+	}
+}

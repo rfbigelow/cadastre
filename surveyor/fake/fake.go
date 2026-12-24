@@ -11,12 +11,14 @@ import (
 
 // Resource is one fake estate resource to be observed.
 type Resource struct {
-	Identity  core.ParcelIdentity
-	AssetType core.AssetType
-	Location  core.Location
-	Name      core.Name
-	Labels    core.Labels
-	Payload   []byte
+	Identity    core.ParcelIdentity
+	AssetType   core.AssetType
+	Location    core.Location
+	Name        core.Name
+	DisplayName core.DisplayName
+	KeyType     core.KeyType
+	Labels      core.Labels
+	Payload     []byte
 }
 
 // ScopeContent is what the fake finds in one scope; Fail simulates a scope
@@ -55,6 +57,12 @@ func (f *Surveyor) Survey(_ context.Context, s *core.Survey) error {
 			}
 			if r.Name != "" {
 				s.RecordObservation(core.Observation{Subject: r.Identity, Key: core.FactName, Value: r.Name, Scope: scope})
+			}
+			if r.DisplayName != "" {
+				s.RecordObservation(core.Observation{Subject: r.Identity, Key: core.FactDisplayName, Value: r.DisplayName, Scope: scope})
+			}
+			if r.KeyType != "" {
+				s.RecordObservation(core.Observation{Subject: r.Identity, Key: core.FactKeyType, Value: r.KeyType, Scope: scope})
 			}
 			if r.Labels != nil {
 				s.RecordObservation(core.Observation{Subject: r.Identity, Key: core.FactLabels, Value: r.Labels, Scope: scope})

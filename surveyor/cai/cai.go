@@ -8,6 +8,7 @@ import (
 	"context"
 	"fmt"
 	"path"
+	"strings"
 	"time"
 
 	asset "cloud.google.com/go/asset/apiv1"
@@ -140,8 +141,16 @@ func observe(survey *core.Survey, scope core.Scope, a *assetpb.Asset) error {
 	if loc := a.GetResource().GetLocation(); loc != "" {
 		record(core.FactLocation, core.NewLocation(loc))
 	}
-	if name := displayName(a, data); name != "" {
+	if name := nameFrom(a, data); name != "" {
 		record(core.FactName, core.Name(name))
+	}
+	if dn := core.NewDisplayName(data.GetFields()["displayName"].GetStringValue()); dn != "" {
+		record(core.FactDisplayName, dn)
+	}
+	if a.GetAssetType() == serviceAccountKeyType {
+		if kt := keyTypeFrom(data); kt != "" {
+			record(core.FactKeyType, kt)
+		}
 	}
 	if labels := labelsFrom(data); labels != nil {
 		record(core.FactLabels, labels)
@@ -154,9 +163,9 @@ func observe(survey *core.Survey, scope core.Scope, a *assetpb.Asset) error {
 	return nil
 }
 
-// displayName prefers the resource's own name field; either way the last
-// path segment is the display form.
-func displayName(a *assetpb.Asset, data *structpb.Struct) string {
+// nameFrom prefers the resource's own name field; either way the last path
+// segment is the parcel's name.
+func nameFrom(a *assetpb.Asset, data *structpb.Struct) string {
 	if data != nil {
 		if v, ok := data.GetFields()["name"]; ok {
 			if s := v.GetStringValue(); s != "" {
@@ -165,6 +174,21 @@ func displayName(a *assetpb.Asset, data *structpb.Struct) string {
 		}
 	}
 	return path.Base(a.GetName())
+}
+
+// serviceAccountKeyType is the only asset type whose keyType field is read;
+// other types may use that field for something else.
+const serviceAccountKeyType = "iam.googleapis.com/ServiceAccountKey"
+
+// keyTypeFrom translates a service account key's keyType, e.g. SYSTEM_MANAGED
+// to system-managed. A missing or unspecified type yields "": it is not
+// observed, and never assumed to be user-managed (E6.5).
+func keyTypeFrom(data *structpb.Struct) core.KeyType {
+	raw := strings.TrimSpace(data.GetFields()["keyType"].GetStringValue())
+	if raw == "KEY_TYPE_UNSPECIFIED" {
+		return ""
+	}
+	return core.KeyType(strings.ReplaceAll(strings.ToLower(raw), "_", "-"))
 }
 
 func labelsFrom(data *structpb.Struct) core.Labels {

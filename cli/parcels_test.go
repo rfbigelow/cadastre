@@ -321,3 +321,76 @@ func TestParcelsListByAssetTypeAndLocation(t *testing.T) {
 		t.Errorf("want only the global route, got %+v", ps)
 	}
 }
+
+// listBoth syncs the resources and returns the text listing's lines after
+// the header, and the JSON listing.
+func listBoth(t *testing.T, rs ...fake.Resource) ([]string, []map[string]any) {
+	t.Helper()
+	f := newFixture(t, &fake.Surveyor{Scopes: map[string]fake.ScopeContent{"projects/p": {Resources: rs}}})
+	f.sync(t)
+	if err := f.run(t, "parcels", "list"); err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(strings.TrimSuffix(f.out.String(), "\n"), "\n")
+	if err := f.run(t, "parcels", "list", "-o", "json"); err != nil {
+		t.Fatal(err)
+	}
+	var ps []map[string]any
+	if err := json.Unmarshal(f.out.Bytes(), &ps); err != nil {
+		t.Fatalf("not well-formed JSON: %v\n%s", err, f.out.String())
+	}
+	return lines[1:], ps
+}
+
+// cli spec "Listing display names".
+func TestParcelsListDisplayNames(t *testing.T) {
+	const datasetID = "//aiplatform.googleapis.com/projects/p/datasets/1234567890"
+	named := fakeResource(t, datasetID, "1234567890")
+	named.DisplayName = "Training images"
+	lines, ps := listBoth(t, named, fakeResource(t, vmID, "vm"))
+
+	// Identity order: the dataset sorts first.
+	if len(lines) != 2 || !regexp.MustCompile(`^1234567890\s+Training images\s`).MatchString(lines[0]) ||
+		!regexp.MustCompile(`^vm\s+-\s`).MatchString(lines[1]) {
+		t.Errorf("text listing:\n%s", strings.Join(lines, "\n"))
+	}
+	if ps[0]["name"] != "1234567890" || ps[0]["displayName"] != "Training images" {
+		t.Errorf("JSON of the named parcel: %v", ps[0])
+	}
+	if v, ok := ps[1]["displayName"]; ok {
+		t.Errorf("displayName must be omitted when not observed, got %v", v)
+	}
+}
+
+// cli spec "Listing key types".
+func TestParcelsListKeyTypes(t *testing.T) {
+	const keyAsset = "iam.googleapis.com/ServiceAccountKey"
+	key := func(name string, kt core.KeyType) fake.Resource {
+		r := fakeResource(t, "//iam.googleapis.com/projects/p/serviceAccounts/sa/keys/"+name, name)
+		r.AssetType, r.KeyType = keyAsset, kt
+		return r
+	}
+	lines, ps := listBoth(t, key("k1", "system-managed"), key("k2", "user-managed"))
+	for i, kt := range []string{"system-managed", "user-managed"} {
+		if !strings.Contains(lines[i], keyAsset+" ("+kt+")") {
+			t.Errorf("text row must show %s:\n%s", kt, lines[i])
+		}
+		if ps[i]["assetType"] != keyAsset || ps[i]["keyType"] != kt {
+			t.Errorf("JSON: %v, want plain asset type and key type %s", ps[i], kt)
+		}
+	}
+}
+
+// cli spec "Control characters cannot break the text listing".
+func TestParcelsListControlCharacters(t *testing.T) {
+	const raw = "a\tb\nc\x1b[31md"
+	r := fakeResource(t, vmID, "vm")
+	r.DisplayName = raw
+	lines, ps := listBoth(t, r)
+	if len(lines) != 1 || !strings.Contains(lines[0], "a b c [31md") || !strings.Contains(lines[0], vmID) {
+		t.Errorf("want one row with spaces for control characters, got %q", lines)
+	}
+	if ps[0]["displayName"] != raw {
+		t.Errorf("JSON displayName = %q, want the observed value", ps[0]["displayName"])
+	}
+}

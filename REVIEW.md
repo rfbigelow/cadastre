@@ -26,7 +26,9 @@ Invariants (E6). Any change that breaks one is a blocker:
 - **E6.5 coverage:** absence treated as "observed absent" without checking the
   survey's coverage, or `unknown` scored as a failure; or a rule's summary
   (`Facts.Summarize`) that lets an unobservable read produce anything but
-  `unknown`.
+  `unknown`; or a fact closed when its own source did not observe the parcel in
+  a covered scope, or closed outside the survey's `SaveSurvey` transaction
+  (close-unreported-facts D1, D2).
 - **E6.6 pins:** re-induction that overwrites a pinned (adjudicated) record
   instead of raising a finding.
 

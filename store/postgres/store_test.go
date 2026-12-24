@@ -174,10 +174,10 @@ func TestUnchangedFactNotRestored(t *testing.T) {
 	ctx := context.Background()
 	st := freshStore(t)
 
-	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, core.Labels{"env": "prod"})), nil); err != nil {
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, core.Labels{"env": "prod"})), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveSurvey(ctx, surveyWith(t, day(2), vm(t, core.Labels{"env": "prod"})), nil); err != nil {
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(2), vm(t, core.Labels{"env": "prod"})), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -200,10 +200,10 @@ func TestChangedFactClosesAndOpensRows(t *testing.T) {
 	ctx := context.Background()
 	st := freshStore(t)
 
-	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, core.Labels{"env": "dev"})), nil); err != nil {
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, core.Labels{"env": "dev"})), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveSurvey(ctx, surveyWith(t, day(2), vm(t, core.Labels{"env": "prod"})), nil); err != nil {
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(2), vm(t, core.Labels{"env": "prod"})), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -251,7 +251,7 @@ func TestFailedIngestLeavesNoTrace(t *testing.T) {
 		Source:  core.SourceFake,
 		Payload: []byte(`{}`),
 	})
-	if err := st.SaveSurvey(ctx, s, nil); err == nil {
+	if err := st.SaveSurvey(ctx, s, nil, nil); err == nil {
 		t.Fatal("expected save to fail on duplicate payload")
 	}
 
@@ -271,7 +271,7 @@ func TestRawPayloadRetrievable(t *testing.T) {
 	ctx := context.Background()
 	st := freshStore(t)
 
-	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, nil)), nil); err != nil {
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, nil)), nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	got, err := st.RawPayload(ctx, mustID(t, "//compute.googleapis.com/projects/p/instances/vm"), day(1))
@@ -288,10 +288,10 @@ func TestAbsenceClosesSubject(t *testing.T) {
 	st := freshStore(t)
 	subj := mustID(t, "//compute.googleapis.com/projects/p/instances/vm")
 
-	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, core.Labels{"env": "prod"})), nil); err != nil {
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, core.Labels{"env": "prod"})), nil, nil); err != nil {
 		t.Fatal(err)
 	}
-	if err := st.SaveSurvey(ctx, surveyWith(t, day(2)), []core.ParcelIdentity{subj}); err != nil {
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(2)), []core.ParcelIdentity{subj}, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -315,5 +315,92 @@ func TestAbsenceClosesSubject(t *testing.T) {
 	}
 	if len(open) != 0 {
 		t.Errorf("open existence after absence = %v, want none", open)
+	}
+}
+
+// currentRow returns the current row for a fact, if one is open.
+func currentRow(t *testing.T, st *postgres.Store, key core.FactKey) *core.FactRow {
+	t.Helper()
+	facts, err := st.CurrentFacts(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range facts {
+		if facts[i].Key == key {
+			return &facts[i]
+		}
+	}
+	return nil
+}
+
+// observation-store spec "Removed labels are closed", "Diff reports the
+// closed fact" and "A fact reported again opens a new row", in Postgres.
+func TestUnreportedFactClosesAndReopens(t *testing.T) {
+	ctx := context.Background()
+	st := freshStore(t)
+	labels := core.Labels{"env": "prod"}
+	gone := []core.SurveyedFact{{Subject: vm(t, nil).Identity, Key: core.FactLabels}}
+
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), vm(t, labels)), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(2), vm(t, nil)), nil, gone); err != nil {
+		t.Fatal(err)
+	}
+	if row := currentRow(t, st, core.FactLabels); row != nil {
+		t.Errorf("labels still current: %+v", row)
+	}
+	facts, err := st.CurrentFacts(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(facts) != 4 {
+		t.Errorf("got %d current facts, want the other 4", len(facts))
+	}
+	for _, f := range facts {
+		if !f.ValidFrom.Equal(day(1)) {
+			t.Errorf("%s: valid_from %v, want its row untouched since %v", f.Key, f.ValidFrom, day(1))
+		}
+	}
+	diff, err := st.Diff(ctx, day(1), day(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diff) != 1 || diff[0].Key != core.FactLabels || diff[0].Old != labels.Canonical() || diff[0].New != "" {
+		t.Errorf("diff = %+v, want only the labels, with no new value", diff)
+	}
+
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(3), vm(t, labels)), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	if row := currentRow(t, st, core.FactLabels); row == nil || !row.ValidFrom.Equal(day(3)) {
+		t.Errorf("labels row = %+v, want a new one from %v", row, day(3))
+	}
+	// The earlier interval is kept: valid at day 1, not at day 2.
+	diff, err = st.Diff(ctx, day(1), day(2))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(diff) != 1 || diff[0].Old != labels.Canonical() || diff[0].New != "" {
+		t.Errorf("history changed: diff = %+v", diff)
+	}
+}
+
+// observation-store spec "Failed ingest closes nothing".
+func TestFailedIngestClosesNoFact(t *testing.T) {
+	ctx := context.Background()
+	st := freshStore(t)
+	r := vm(t, core.Labels{"env": "prod"})
+	if err := st.SaveSurvey(ctx, surveyWith(t, day(1), r), nil, nil); err != nil {
+		t.Fatal(err)
+	}
+	s := surveyWith(t, day(2), vm(t, nil))
+	// A duplicate payload fails the save after the closure is written.
+	s.RecordPayload(core.RawPayload{Subject: r.Identity, Source: core.SourceFake, Payload: []byte(`{}`)})
+	if err := st.SaveSurvey(ctx, s, nil, []core.SurveyedFact{{Subject: r.Identity, Key: core.FactLabels}}); err == nil {
+		t.Fatal("expected save to fail on duplicate payload")
+	}
+	if row := currentRow(t, st, core.FactLabels); row == nil || !row.ValidFrom.Equal(day(1)) {
+		t.Errorf("labels row = %+v, want the original still current", row)
 	}
 }

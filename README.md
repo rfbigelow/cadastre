@@ -46,7 +46,11 @@ adjudicate those findings again. The `observed-names-and-key-types` slice
 records two more observed facts and shows them in `parcels list`: a resource's
 display name, and whether a service account key is system-managed or
 user-managed. They appear after the next `sync`. A system-managed key is only
-labeled; it still needs classifying like any other parcel.
+labeled; it still needs classifying like any other parcel. The
+`close-unreported-facts` slice stops keeping facts a resource no longer has:
+when a survey covers a parcel and its source no longer reports a fact, such as
+its labels, that fact ends. Removing an `estate` or `environment` label therefore
+takes effect at the next `sync`, unless the owner has adjudicated the value.
 
 ## How it works
 

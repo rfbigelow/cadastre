@@ -6,6 +6,7 @@ package cai
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path"
 	"strings"
@@ -70,7 +71,15 @@ func (s *Surveyor) Survey(ctx context.Context, survey *core.Survey) error {
 	return nil
 }
 
+// errMissingData fails a scope that lists a resource without its data: the
+// resource's labels and other facts were not observed, which must not read as
+// their having been removed (E6.5).
+var errMissingData = errors.New("cai: a resource was listed without its data")
+
+// surveyScope observes every page of one scope. A resource without data fails
+// the scope only once the rest of it has been observed.
 func (s *Surveyor) surveyScope(ctx context.Context, survey *core.Survey, parent string, scope core.Scope) error {
+	var incomplete error
 	token := ""
 	for {
 		assets, next, err := s.listPageRetrying(ctx, parent, token)
@@ -81,9 +90,12 @@ func (s *Surveyor) surveyScope(ctx context.Context, survey *core.Survey, parent 
 			if err := observe(survey, scope, a); err != nil {
 				return err
 			}
+			if a.GetResource().GetData() == nil {
+				incomplete = errMissingData
+			}
 		}
 		if next == "" {
-			return nil
+			return incomplete
 		}
 		token = next
 	}

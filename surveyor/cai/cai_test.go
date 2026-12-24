@@ -11,6 +11,8 @@ import (
 	"google.golang.org/protobuf/types/known/structpb"
 
 	"github.com/rfbigelow/cadastre/core"
+	"github.com/rfbigelow/cadastre/core/rules"
+	"github.com/rfbigelow/cadastre/store/memory"
 	"github.com/rfbigelow/cadastre/surveyor/cai"
 )
 
@@ -235,5 +237,90 @@ func TestServiceAccountKeyType(t *testing.T) {
 				t.Errorf("key type = %q (observed %v), want %q", got, observed, c.want)
 			}
 		})
+	}
+}
+
+const listedVM = "//compute.googleapis.com/projects/p/zones/z/instances/listed"
+
+// withoutData is an asset the source lists without its resource data.
+func withoutData() *assetpb.Asset {
+	return &assetpb.Asset{Name: listedVM, AssetType: "compute.googleapis.com/Instance"}
+}
+
+// survey spec "Other resources are still observed".
+func TestMissingDataFailsScopeButObservesTheRest(t *testing.T) {
+	const complete = "//compute.googleapis.com/projects/p/zones/us-central1-a/instances/vm"
+	stub := &stubLister{responses: map[string][]stubResponse{"projects/p": {
+		{assets: []*assetpb.Asset{withoutData()}, next: "page-2"},
+		{assets: []*assetpb.Asset{vmAsset(complete)}},
+	}}}
+	survey := runSurvey(t, cai.NewWithLister(stub, []string{"projects/p"}))
+
+	if failed := survey.FailedScopes(); len(failed) != 1 || failed[0].Name != "projects/p" {
+		t.Errorf("failed scopes = %v, want projects/p", failed)
+	}
+	facts := map[string]map[core.FactKey]bool{}
+	for _, o := range survey.Observations() {
+		if facts[o.Subject.String()] == nil {
+			facts[o.Subject.String()] = map[core.FactKey]bool{}
+		}
+		facts[o.Subject.String()][o.Key] = true
+	}
+	if !facts[listedVM][core.FactExistence] {
+		t.Error("the resource without data must still be observed to exist")
+	}
+	for _, k := range []core.FactKey{core.FactExistence, core.FactAssetType, core.FactLocation, core.FactName, core.FactLabels} {
+		if !facts[complete][k] {
+			t.Errorf("%s of the complete resource not observed", k)
+		}
+	}
+}
+
+// survey spec "Data without optional fields is complete".
+func TestDataWithoutLabelsCoversScope(t *testing.T) {
+	data, _ := structpb.NewStruct(map[string]any{"name": "vm"})
+	a := withoutData()
+	a.Resource = &assetpb.Resource{Data: data}
+	stub := &stubLister{responses: map[string][]stubResponse{"projects/p": {{assets: []*assetpb.Asset{a}}}}}
+	if survey := runSurvey(t, cai.NewWithLister(stub, []string{"projects/p"})); !survey.Complete() {
+		t.Error("a resource with no labels must not fail its scope")
+	}
+}
+
+// survey spec "Missing data does not read as removed facts", through the
+// service. The last survey shows that labels do close once data returns
+// without them.
+func TestMissingDataDoesNotRemoveFacts(t *testing.T) {
+	ctx := context.Background()
+	svc := core.NewService(memory.New(), memory.NewDecisionLog(), rules.Starter(), core.StarterSuppliers(core.SourceCAI))
+	unlabeled := vmAsset(listedVM)
+	delete(unlabeled.Resource.Data.Fields, "labels")
+	at := time.Date(2026, 8, 29, 12, 0, 0, 0, time.UTC)
+
+	for i, c := range []struct {
+		name     string
+		asset    *assetpb.Asset
+		complete bool
+		labels   int
+	}{
+		{"labeled", vmAsset(listedVM), true, 2},
+		{"without data", withoutData(), false, 2},
+		{"unlabeled", unlabeled, true, 0},
+	} {
+		stub := &stubLister{responses: map[string][]stubResponse{"projects/p": {{assets: []*assetpb.Asset{c.asset}}}}}
+		survey, err := svc.RunSurvey(ctx, at.Add(time.Duration(i)*time.Hour), cai.NewWithLister(stub, []string{"projects/p"}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if survey.Complete() != c.complete {
+			t.Errorf("%s: complete = %v, want %v", c.name, survey.Complete(), c.complete)
+		}
+		ps, err := svc.ListParcels(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(ps) != 1 || len(ps[0].Labels) != c.labels {
+			t.Errorf("%s: parcels = %+v, want one with %d labels", c.name, ps, c.labels)
+		}
 	}
 }

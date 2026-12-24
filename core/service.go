@@ -75,6 +75,8 @@ func (svc *Service) IngestSurvey(ctx context.Context, s *Survey) error {
 			}
 		}
 	}
+	// Read outside SaveSurvey's transaction: safe while only one sync writes at
+	// a time. Concurrent syncs would have to read and close in one transaction.
 	current, err := svc.store.CurrentFacts(ctx)
 	if err != nil {
 		return fmt.Errorf("ingest: reading current facts: %w", err)

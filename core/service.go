@@ -51,7 +51,8 @@ var ErrUnfinishedSurvey = errors.New("survey not finished")
 
 // IngestSurvey is the core ingest command: it computes absence closures —
 // subjects last observed in a scope this survey covered but not observed now
-// (E6.5) — and persists the survey transactionally through the store.
+// (E6.5) — and the facts its sources stopped reporting, and persists the
+// survey transactionally through the store.
 func (svc *Service) IngestSurvey(ctx context.Context, s *Survey) error {
 	if !s.Finished() {
 		return ErrUnfinishedSurvey
@@ -74,10 +75,46 @@ func (svc *Service) IngestSurvey(ctx context.Context, s *Survey) error {
 			}
 		}
 	}
-	if err := svc.store.SaveSurvey(ctx, s, absent); err != nil {
+	current, err := svc.store.CurrentFacts(ctx)
+	if err != nil {
+		return fmt.Errorf("ingest: reading current facts: %w", err)
+	}
+	if err := svc.store.SaveSurvey(ctx, s, absent, unreportedFacts(s, current, svc.suppliers)); err != nil {
 		return fmt.Errorf("ingest: saving survey: %w", err)
 	}
 	return nil
+}
+
+// unreportedFacts lists the current facts the survey shows are gone: their
+// source observed the parcel in a scope it covered and did not report them
+// (close-unreported-facts D2). A parcel seen only in a failed scope proves
+// nothing (E6.5), and neither does a fact its source is not known to supply,
+// which a newer version may have recorded. Existence is left to the absence
+// closures.
+func unreportedFacts(s *Survey, current []FactRow, suppliers Suppliers) []SurveyedFact {
+	type sighting struct {
+		source  Source
+		subject ParcelIdentity
+	}
+	coverage := s.Coverage()
+	seen := make(map[sighting]bool)
+	reported := make(map[SurveyedFact]bool)
+	for _, o := range s.Observations() {
+		reported[SurveyedFact{o.Subject, o.Key}] = true
+		if o.Key == FactExistence && coverage[o.Scope] == Covered {
+			seen[sighting{o.Scope.Source, o.Subject}] = true
+		}
+	}
+	var out []SurveyedFact
+	for _, row := range current {
+		ref := SurveyedFact{row.Subject, row.Key}
+		if row.Key != FactExistence && !reported[ref] &&
+			seen[sighting{row.Scope.Source, row.Subject}] &&
+			suppliers.supplies(row.Scope.Source, row.Key) {
+			out = append(out, ref)
+		}
+	}
+	return out
 }
 
 // RunSurvey conducts a survey through the given surveyors and ingests it:

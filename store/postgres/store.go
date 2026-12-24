@@ -38,8 +38,9 @@ func (st *Store) Close() { st.pool.Close() }
 // SaveSurvey persists one finished survey in a single transaction with the
 // change-log write discipline (design D4): unchanged facts write nothing;
 // changed facts close and open rows; absence closes every open row for the
-// subject and asserts existence false.
-func (st *Store) SaveSurvey(ctx context.Context, s *core.Survey, absent []core.ParcelIdentity) error {
+// subject and asserts existence false; an unreported fact's row closes and
+// nothing opens.
+func (st *Store) SaveSurvey(ctx context.Context, s *core.Survey, absent []core.ParcelIdentity, unreported []core.SurveyedFact) error {
 	at := s.StartedAt()
 	tx, err := st.pool.Begin(ctx)
 	if err != nil {
@@ -82,6 +83,14 @@ func (st *Store) SaveSurvey(ctx context.Context, s *core.Survey, absent []core.P
 			subj.String(), string(core.FactExistence), core.Existence(false).Canonical(),
 			scopeSource, scopeName, at); err != nil {
 			return fmt.Errorf("postgres: asserting absence for %s: %w", subj, err)
+		}
+	}
+
+	for _, f := range unreported {
+		if _, err := tx.Exec(ctx,
+			`update fact_log set valid_to = $1 where subject = $2 and fact = $3 and valid_to is null`,
+			at, f.Subject.String(), string(f.Key)); err != nil {
+			return fmt.Errorf("postgres: closing unreported %s of %s: %w", f.Key, f.Subject, err)
 		}
 	}
 

@@ -21,6 +21,11 @@ func StarterSuppliers(sources ...Source) Suppliers {
 	return s
 }
 
+// supplies reports whether src supplies key.
+func (s Suppliers) supplies(src Source, key FactKey) bool {
+	return slices.Contains(s[key], src)
+}
+
 // observes reports whether some supplier of key has surveyed the scope a
 // parcel was observed in. The source that observed the parcel surveyed
 // that scope by definition; any other supplier must have covered the same

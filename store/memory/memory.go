@@ -49,8 +49,9 @@ func (st *Store) closeRow(r *core.FactRow, at time.Time) {
 
 // SaveSurvey applies the change-log write discipline (design D4): unchanged
 // facts write nothing; changed facts close and open rows; absence closes all
-// of a subject's rows and asserts existence false.
-func (st *Store) SaveSurvey(_ context.Context, s *core.Survey, absent []core.ParcelIdentity) error {
+// of a subject's rows and asserts existence false; an unreported fact's row
+// closes and nothing opens.
+func (st *Store) SaveSurvey(_ context.Context, s *core.Survey, absent []core.ParcelIdentity, unreported []core.SurveyedFact) error {
 	at := s.StartedAt()
 	st.surveys = append(st.surveys, surveyRec{startedAt: at, coverage: s.Coverage()})
 
@@ -90,6 +91,12 @@ func (st *Store) SaveSurvey(_ context.Context, s *core.Survey, absent []core.Par
 			Scope:     scope,
 			ValidFrom: at,
 		})
+	}
+
+	for _, f := range unreported {
+		if open := st.openRow(f.Subject, f.Key); open != nil {
+			st.closeRow(open, at)
+		}
 	}
 
 	for _, p := range s.Payloads() {

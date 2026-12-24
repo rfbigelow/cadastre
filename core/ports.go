@@ -25,6 +25,12 @@ type FactRow struct {
 	ValidTo   *time.Time
 }
 
+// SurveyedFact names one surveyed fact of one parcel.
+type SurveyedFact struct {
+	Subject ParcelIdentity
+	Key     FactKey
+}
+
 // FactChange is one entry in a diff between two survey times. An empty Old
 // means the fact was first asserted in the window; an empty New means it
 // ceased to be asserted.
@@ -63,8 +69,11 @@ func (m SurveyMeta) Complete() bool {
 // partial survey (S2.19, survey spec).
 type Store interface {
 	// SaveSurvey persists a finished survey: its coverage, observations,
-	// raw payloads, and the absence closures core computed for it.
-	SaveSurvey(ctx context.Context, s *Survey, absent []ParcelIdentity) error
+	// raw payloads, and the closures core computed for it. Every open row of
+	// an absent parcel is closed and its existence asserted false. The open
+	// row of each unreported fact is closed and nothing opens in its place
+	// (close-unreported-facts D3).
+	SaveSurvey(ctx context.Context, s *Survey, absent []ParcelIdentity, unreported []SurveyedFact) error
 
 	// OpenExistence returns, per scope, the subjects whose existence row is
 	// currently valid with value true. Core uses it to compute absence.

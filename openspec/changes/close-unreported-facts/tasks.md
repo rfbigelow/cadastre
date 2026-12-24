@@ -19,18 +19,18 @@
   `store/memory/memory.go`, `store/postgres/store.go`, their tests, `REVIEW.md`,
   `README.md`.
 
-- [ ] 1.1 Add the parameter to `Store.SaveSurvey` and its contract comment, and
+- [x] 1.1 Add the parameter to `Store.SaveSurvey` and its contract comment, and
       have both stores close the given rows in the same transaction (design D1,
       D3). Verify in Postgres the scenarios "Removed labels are closed", "Diff
       reports the closed fact", "A fact reported again opens a new row" and
       "Failed ingest closes nothing".
-- [ ] 1.2 Compute the facts to close in `IngestSurvey` (design D2). Verify every
+- [x] 1.2 Compute the facts to close in `IngestSurvey` (design D2). Verify every
       scenario of "A fact no longer reported for an observed parcel is closed"
       through the service with the fake surveyor and the in-memory store,
       except "Failed ingest closes nothing", which 1.1 covers.
-- [ ] 1.3 Verify the four scenarios of "Removing a label ends what it induced"
+- [x] 1.3 Verify the four scenarios of "Removing a label ends what it induced"
       through the service. No change to `core/register.go` is expected.
-- [ ] 1.4 Update `REVIEW.md` under E6.5: closing a fact without a covered
+- [x] 1.4 Update `REVIEW.md` under E6.5: closing a fact without a covered
       observation of its parcel by the fact's source is a blocker, and so is
       closing one outside the survey's own `SaveSurvey` transaction. Update
       README Status with the new behavior. Verify both against design D1, D2
@@ -40,7 +40,7 @@
 
 - **Touches:** `surveyor/cai/cai.go`, `surveyor/cai/cai_test.go`.
 
-- [ ] 2.1 Mark the scope failed when a listed asset has no data, after observing
+- [x] 2.1 Mark the scope failed when a listed asset has no data, after observing
       the rest of the scope (design D4). Verify the scenarios "Other resources
       are still observed" and "Data without optional fields is complete".
 
@@ -48,10 +48,10 @@
 
 - **Depends on:** groups 1 and 2.
 
-- [ ] 3.1 Verify the scenario "Missing data does not read as removed facts"
+- [x] 3.1 Verify the scenario "Missing data does not read as removed facts"
       through the service, with the CAI surveyor over a stub lister and the
       in-memory store.
-- [ ] 3.2 Run `openspec validate --all --strict`, and confirm that
+- [x] 3.2 Run `openspec validate --all --strict`, and confirm that
       `git diff --stat main -- cli cmd core/engine.go core/register.go core/rules`
       is empty.
 

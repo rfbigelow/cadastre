@@ -70,6 +70,9 @@ Specs and changes (`openspec/`):
   commons, register, finding, decision) in code, CLI text or specs.
 - Renaming or removing a CLI JSON field, or changing its type: this breaks
   the future MCP projection (S2.25, G6.2). Adding a field does not.
+- A PR title whose type doesn't match the change, or a breaking change (as
+  defined in CLAUDE.md) without `!`: the title sets the next version and the
+  changelog entry.
 - A CLI write command that calls more than one core command, or that fills in
   a fingerprint the owner did not supply (decisions are bound to the evidence
   the owner saw, S2.11).
@@ -84,5 +87,7 @@ Specs and changes (`openspec/`):
 
 - Formatting, `go vet`, build and test results: `make verify` runs in CI.
 - OpenSpec structure and syntax: `openspec validate --all --strict` runs in CI.
+- Release PRs from release-please (`chore(main): release ...`): the version and
+  `CHANGELOG.md` are generated.
 - The contents of reusable workflows from `rfbigelow/ci-workflows`; they are
   reviewed in that repo.

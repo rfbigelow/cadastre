@@ -91,6 +91,19 @@ Deeper documentation, in reading order:
 - [openspec/specs/](openspec/specs/) — behavior specs for what is actually
   built, accreted change-by-change via [OpenSpec](https://openspec.dev).
 
+## Install
+
+Each [release](https://github.com/rfbigelow/cadastre/releases) has archives for
+Linux and macOS (amd64 and arm64). With the GitHub CLI, on an Apple silicon Mac:
+
+```sh
+gh release download --repo rfbigelow/cadastre --pattern '*_darwin_arm64.tar.gz'
+tar -xzf cadastre_*_darwin_arm64.tar.gz cadastre
+```
+
+Or build from source, as in the quickstart. [CHANGELOG.md](CHANGELOG.md) lists
+what changed in each version.
+
 ## Quickstart
 
 Prerequisites: Go, Docker, and `gcloud` authenticated with Application
@@ -141,6 +154,11 @@ changes are planned and implemented via OpenSpec (`openspec/changes/`,
 archived on completion), and each change's requirements cite the PEGS
 ids they derive from (e.g. S2.15, E6.5). An architecture test keeps `core` free of
 GCP and database imports — dependencies point inward, enforced.
+
+Releases are made with
+[release-please](https://github.com/googleapis/release-please): it keeps a
+release PR open with the next version and changelog, and merging that PR
+publishes the release.
 
 The OpenSpec skills for Claude Code are installed per machine, not kept in
 this repo. With the OpenSpec 2.x CLI installed, run this once on each machine:

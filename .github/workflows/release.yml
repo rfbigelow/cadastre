@@ -1,0 +1,23 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+# Never cancel a release halfway through.
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: rfbigelow/ci-workflows/.github/workflows/release.yml@c25cb4916dc7d3131d5dd099c79e4c1b84876fcc # main; use @v1 once v1.2.0 is out
+    with:
+      app_client_id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+      toolchain: go
+    secrets:
+      RELEASE_APP_PRIVATE_KEY: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

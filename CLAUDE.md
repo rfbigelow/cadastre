@@ -57,9 +57,9 @@ openspec validate --all --strict    # check specs and changes
   the owner must do. Breaking means removing or renaming a CLI command, flag or
   JSON field, changing a field's type, or an upgrade that needs the owner to act
   (such as re-adjudicating findings).
-- GitHub enforces this: the "Protect main" ruleset requires a squash-merged PR
-  with passing checks. It matches checks by name, so renaming a CI job means
-  updating the ruleset too.
+- The "Protect main" ruleset on GitHub only lets in squash-merged PRs with
+  passing checks. It matches checks by name, so renaming a CI job means updating
+  the ruleset too.
 - To release, merge the release PR that release-please keeps open. Never edit
   `CHANGELOG.md` or `.release-please-manifest.json` on another branch, or push
   version tags by hand.

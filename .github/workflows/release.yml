@@ -15,7 +15,7 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: rfbigelow/ci-workflows/.github/workflows/release.yml@c25cb4916dc7d3131d5dd099c79e4c1b84876fcc # main; use @v1 once v1.2.0 is out
+    uses: rfbigelow/ci-workflows/.github/workflows/release.yml@v1
     with:
       app_client_id: ${{ vars.RELEASE_APP_CLIENT_ID }}
       toolchain: go

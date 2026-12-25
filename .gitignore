@@ -2,6 +2,10 @@
 /cadastre
 /cadastre-bin
 
+# Release build output (make release)
+/bin/
+/dist/
+
 # Test and coverage artifacts
 *.test
 *.out

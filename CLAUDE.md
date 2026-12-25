@@ -49,7 +49,17 @@ openspec validate --all --strict    # check specs and changes
 - CI (`make verify`, `openspec validate --all --strict`) and the AI review
   run on every pull request. The owner approves, and changes that touch
   `requirements/` get the PEGS review checklist first.
-- Merge with a merge commit (no squash or rebase), then delete the branch.
+- Give the PR a Conventional Commit title; CI checks it. Squash-merge, then
+  delete the branch. The title becomes the commit subject on `main` and, for
+  `feat:` and `fix:`, the changelog entry, so write it for users. Put
+  unrelated features and fixes in separate PRs.
+- Mark a breaking change with `!` (`feat!:`) and say in the PR description what
+  the owner must do. Breaking means removing or renaming a CLI command, flag or
+  JSON field, changing a field's type, or an upgrade that needs the owner to act
+  (such as re-adjudicating findings).
+- To release, merge the release PR that release-please keeps open. Never edit
+  `CHANGELOG.md` or `.release-please-manifest.json` on another branch, or push
+  version tags by hand.
 
 ## Verifying your work
 
